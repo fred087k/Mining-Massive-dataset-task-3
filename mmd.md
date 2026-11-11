@@ -8,12 +8,12 @@ SEMI FOLDER STRUCTURE
 DATA PREPARATION AND TRIP BUILDING
 - Clean the data as discussed (Spark?) scripts/clean_data.py 
 - Build trips based on discription scripts/build_trips.py
-- Collect testing and training data from this pool
+- Split into work splits
 - plot trips on qgis and do visual inspection
 
 VECTORIZATION METHODS
 - We need one shared interface:
-    trips table -> algorithm -> (trip_id, features)
+    trips table -> algorithm -> list((trip_id, features))
 
 All these implementing the same interface:
 - src/zero_padding.py
@@ -32,10 +32,12 @@ EVALUATIN AND REFERENCES
 - results/reconstruction_error.py (Fréchet between n-point polyline and original trip)
 - results/padding_distortion.py (distance between pairs of similar length and not similar length)
 - results/ARI_NMI.py
+- results/silhouettes.py
 - Time each stage: trip building, vectorization, clustering, evaluation
+    results/timing_"METHOD".py (opdeles per metode)
 
 TUNING
-- Before running final experiments, we commit to a tuning based an a test sample.
+- Before running final experiments, we commit to a tuning based an a training sample.
 
 SCALABILITY
 - data_size
