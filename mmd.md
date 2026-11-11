@@ -1,0 +1,49 @@
+SEMI FOLDER STRUCTURE
+- scripts/
+- results/
+- figures/
+- src/
+- configs/
+
+DATA PREPARATION AND TRIP BUILDING
+- Clean the data as discussed (Spark?) scripts/clean_data.py 
+- Build trips based on discription scripts/build_trips.py
+- Collect testing and training data from this pool
+- plot trips on qgis and do visual inspection
+
+VECTORIZATION METHODS
+- We need one shared interface:
+    trips table -> algorithm -> (trip_id, features)
+
+All these implementing the same interface:
+- src/zero_padding.py
+- src/time_uniform_resampling.py
+- src/length_resampling.py
+- src/h3_grid_vector.py
+
+CONTROLLED VARIANTS
+- Build semi-synthetic trips as discussed scripts/build_semi-synthetic_data.py
+
+EVALUATIN AND REFERENCES
+- resample trips to generate pairs (save pairings (trip_id))
+- results/compute_vector_distance.py (Euclidean/Cosine)
+- results/compute_reference_distance.py
+- results/compute_spearman.py
+- results/reconstruction_error.py (Fréchet between n-point polyline and original trip)
+- results/padding_distortion.py (distance between pairs of similar length and not similar length)
+- results/ARI_NMI.py
+- Time each stage: trip building, vectorization, clustering, evaluation
+
+TUNING
+- Before running final experiments, we commit to a tuning based an a test sample.
+
+SCALABILITY
+- data_size
+- trajectory_length
+- vector_dimension
+- cluster_count
+- temporal_shifts
+- parallel_scaling (if possible)
+
+ANALYSIS
+- scripts/make_results.py
