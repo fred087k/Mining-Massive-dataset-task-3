@@ -11,7 +11,7 @@ DATA PREPARATION AND TRIP BUILDING
 - **[ ]** **Patrick** plot trips on qgis and do visual inspection
 
 VECTORIZATION METHODS
-- We need one shared interface:
+- **[ ]** **Frederik** We need one shared interface:
     trips table -> algorithm -> list((trip_id, features))
 
 All these implementing the same interface:
