@@ -7,9 +7,8 @@ SEMI FOLDER STRUCTURE
 
 DATA PREPARATION AND TRIP BUILDING
 - **[x]** Clean the data as discussed (Spark?) scripts/clean_data.py
-- **[ ]** **Patrick** Build trips based on discription scripts/build_trips.py 
-- **[ ]** Collect testing and training data from this pool
-- **[ ]** plot trips on qgis and do visual inspection
+- **[x]** Build trips based on discription scripts/build_trips.py
+- **[ ]** **Patrick** plot trips on qgis and do visual inspection
 
 VECTORIZATION METHODS
 - We need one shared interface:
