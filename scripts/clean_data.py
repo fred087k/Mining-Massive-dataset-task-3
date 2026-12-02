@@ -98,7 +98,7 @@ def remove_non_moving(df:pd.DataFrame) -> pd.DataFrame:
     lon_min = vessels["lon"].min()
     lon_max = vessels["lon"].max()
     
-    extent_meters = haversine_vector(np.column_stack([lat_min, lat_max]), np.column_stack([lon_min, lon_max]), unit='m')
+    extent_meters = haversine_vector(np.column_stack([lat_min, lon_min]), np.column_stack([lat_max, lon_max]), unit='m')
     
     moving = ((n_points > 1) & (path_meters >= MIN_PATH_M) & (extent_meters >= MIN_EXTENT_M) & (max_sog > MIN_SOG_KN))
     
@@ -109,7 +109,6 @@ def remove_non_moving(df:pd.DataFrame) -> pd.DataFrame:
 def main():
     print(f"Reading {INPUT} ...")
     df = pd.read_csv(INPUT, header=0, names=list(COLUMNS), dtype=COLUMNS)
-    df["_rn"] = np.arange(len(df), dtype=np.int64)
     
     n0 = len(df)
     
@@ -142,7 +141,7 @@ def main():
     log("Remove non-moving vessels", n5, n6 := len(df))
     
     df.to_csv(OUTPUT, index=False)
-    print(f"{'Total':<32} {n0:>12,} -> {n5:>12,} "
+    print(f"{'Total':<32} {n0:>12,} -> {n6:>12,} "
           f"({n6 / n0 * 100 if n0 else 0:.2f}% kept, {df['sourcemmsi'].nunique():,} vessels)")
     
     print(f"Wrote {OUTPUT}")
