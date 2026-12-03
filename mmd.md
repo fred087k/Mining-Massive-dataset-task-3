@@ -11,11 +11,11 @@ DATA PREPARATION AND TRIP BUILDING
 - **[ ]** **Patrick** plot trips on qgis and do visual inspection
 
 VECTORIZATION METHODS
-- **[ ]** **Frederik** We need one shared interface:
+- **[x]** **Frederik** We need one shared interface:
     trips table -> algorithm -> list((trip_id, features))
 
 All these implementing the same interface:
-- src/zero_padding.py
+- **[ ] Frederik** src/zero_padding.py
 - src/time_uniform_resampling.py
 - src/length_resampling.py
 - src/h3_grid_vector.py
