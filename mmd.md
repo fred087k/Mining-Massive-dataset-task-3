@@ -15,7 +15,7 @@ VECTORIZATION METHODS
     trips table -> algorithm -> list((trip_id, features))
 
 All these implementing the same interface:
-- **[ ] Frederik** src/zero_padding.py
+- **[x] Frederik** src/zero_padding.py
 - src/time_uniform_resampling.py
 - src/length_resampling.py
 - src/h3_grid_vector.py
