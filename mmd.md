@@ -18,7 +18,7 @@ All these implementing the same interface:
 - **[x] Frederik** src/zero_padding.py
 - src/time_uniform_resampling.py
 - src/length_resampling.py
-- src/h3_grid_vector.py
+- **[ ] Frederik** src/h3_grid_vector.py
 
 CONTROLLED VARIANTS
 - Build semi-synthetic trips as discussed scripts/build_semi-synthetic_data.py
