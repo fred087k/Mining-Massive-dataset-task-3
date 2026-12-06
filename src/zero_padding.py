@@ -76,4 +76,3 @@ class Zero_padding():
 
 if __name__ == "__main__":
     main()
-    Zero_padding.

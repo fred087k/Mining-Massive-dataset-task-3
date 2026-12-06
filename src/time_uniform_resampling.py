@@ -13,30 +13,73 @@ def main():
 
 class Time_uniform_resampling():
     """
-    Instance variable "time_interval" denoted in seconds.
+    Currently two suggested approaches.
+    APPROACH 1 Amount of N (datapoints) is kept the same, but the total duration is changed.
+    APPROACH 2: Total duration is kept, but the amount of n is changed. 
     """
-    def __init__(self, time_interval):
-        self.time_interval = time_interval
+
+    def __init__(self, time_interval=600, sampling_rate=10):
+        self.time_interval = time_interval ##approach 1
+        self.sampling_rate = sampling_rate ##approach 2
     
-    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+    def vectorize1(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+        """
+        Instance variable (time_interval) must be denoted in seconds.
+
+        **Approach**: 
+        User defines how long they want the total trip to be. 
+        This is split into n (#datapoints) intervals; and each timestamp updated accordingly.
+        """
         vector = []
         for (_,row) in df.iterrows():
             features = []
             coords = shp.from_wkt(row['wkt']).coords
             start_time = coords[0][2]
-            n_points = len(coords)-1
-            time_fraction = n_points / self.time_interval
+            n = len(coords)-1
+            time_fraction = n / self.time_interval
 
-            for e in range(n_points): # (x,y,t)
+            for e in range(n): # (x,y,t)
                 features.append(coords[e][0])
                 features.append(coords[e][1])
                 current_fraction = time_fraction * e
-                relative_timestamp = current_fraction * self.time_interval
-                features.append(relative_timestamp + start_time) # NOTE: start on 0 or end on n?
+                relative_timestamp = current_fraction * self.time_interval + start_time
+                features.append(relative_timestamp) # NOTE: start on 0 or end on n?
 
             vector.append((row['trip_id'], features))
 
         return vector            
+
+    def vectorize2(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+       """"
+       Instance variable (sampling rate) must be an integer. 
+       
+       **Approach**:
+        User defines a sampling rate k to be distributed across the existing time period of the trip.
+
+        This trip duration is then separated into k sections.
+
+       """
+       vector = []
+       for (_,row) in df.iterrows():
+            features = []
+            coords = shp.from_wkt(row['wkt']).coords
+            n = self.sampling_rate
+            start_time = coords[0][2]
+            end_time = coords[len(coords)-1][2]
+            total_duration = end_time-start_time
+            
+            time_fraction = total_duration / n 
+            
+            for e in range(n): # (x,y,t)
+                features.append(coords[e][0])
+                features.append(coords[e][1])
+                current_fraction = time_fraction * e
+                relative_timestamp = current_fraction * total_duration + start_time
+                features.append(relative_timestamp) # NOTE: start on 0 or end on n?
+
+            vector.append((row['trip_id'], features)) 
+    
+       return vector 
 
 if __name__ == "__main__":
     main()
