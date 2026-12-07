@@ -16,8 +16,8 @@ VECTORIZATION METHODS
 
 All these implementing the same interface:
 - **[x] Frederik** src/zero_padding.py
-- src/time_uniform_resampling.py
-- src/length_resampling.py
+- **[x] Lasse** src/time_uniform_resampling.py
+- **[x] Lasse** src/length_resampling.py
 - **[ ] Frederik** src/h3_grid_vector.py
 
 CONTROLLED VARIANTS
@@ -39,12 +39,13 @@ TUNING
 - Before running final experiments, we commit to a tuning based an a training sample.
 
 SCALABILITY
-- data_size
-- trajectory_length
-- vector_dimension
-- cluster_count
-- temporal_shifts
-- parallel_scaling (if possible)
+- Make a table with variations across:
+    - data_size
+    - trajectory_length
+    - vector_dimension
+    - cluster_count
+    - temporal_shifts
+    - parallel_scaling (if possible)
 
 ANALYSIS
 - scripts/make_results.py
