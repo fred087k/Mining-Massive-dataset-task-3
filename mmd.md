@@ -16,9 +16,10 @@ VECTORIZATION METHODS
 
 All these implementing the same interface:
 - **[x] Frederik** src/zero_padding.py
+- **[x] Frederik** src/final_value_padding.py
 - **[x] Lasse** src/time_uniform_resampling.py
 - **[x] Lasse** src/length_resampling.py
-- **[ ] Frederik** src/h3_grid_vector.py
+- **[x] Frederik** src/h3_grid_vector.py
 
 CONTROLLED VARIANTS
 - Build semi-synthetic trips as discussed scripts/build_semi-synthetic_data.py
