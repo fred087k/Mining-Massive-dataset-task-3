@@ -1,9 +1,6 @@
 from vectorization_interface import *
-from pathlib import Path
 import shapely as shp
-
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
+import numpy as np
 
 def main():
     # df = pd.read_csv(INPUT, delimiter=',')
@@ -15,11 +12,11 @@ class Time_uniform_resampling():
     """
     Currently two suggested approaches.
     APPROACH 1 Amount of N (datapoints) is kept the same, but the total duration is changed.
-    APPROACH 2: Total duration is kept, but the amount of n is changed. 
+    APPROACH 2: Total duration is kept, but the amount of n is changed. (THIS IS THE ONE WE DISCUSSED).
     """
 
-    def __init__(self, time_interval=600, sampling_rate=10):
-        self.time_interval = time_interval ##approach 1
+    def __init__(self, time_intervals=600, sampling_rate=10):
+        self.time_intervals = time_intervals ##approach 1
         self.sampling_rate = sampling_rate ##approach 2
     
     def vectorize1(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
@@ -36,13 +33,13 @@ class Time_uniform_resampling():
             coords = shp.from_wkt(row['wkt']).coords
             start_time = coords[0][2]
             n = len(coords)-1
-            time_fraction = n / self.time_interval
+            time_fraction = n / self.time_intervals
 
             for e in range(n): # (x,y,t)
                 features.append(coords[e][0])
                 features.append(coords[e][1])
                 current_fraction = time_fraction * e
-                relative_timestamp = current_fraction * self.time_interval + start_time
+                relative_timestamp = current_fraction * self.time_intervals + start_time
                 features.append(relative_timestamp) # NOTE: start on 0 or end on n?
 
             vector.append((row['trip_id'], features))
@@ -51,31 +48,39 @@ class Time_uniform_resampling():
 
     def vectorize2(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
        """"
+       This is the one we actually discussed.
+       
        Instance variable (sampling rate) must be an integer. 
        
        **Approach**:
         User defines a sampling rate k to be distributed across the existing time period of the trip.
 
-        This trip duration is then separated into k sections.
+        This trip duration is then separated into k new sections.
 
        """
        vector = []
        for (_,row) in df.iterrows():
             features = []
-            coords = shp.from_wkt(row['wkt']).coords
-            n = self.sampling_rate
+            coords = np.asarray(shp.from_wkt(row['wkt']).coords)
+            original_times = coords[:, 2]
             start_time = coords[0][2]
-            end_time = coords[len(coords)-1][2]
-            total_duration = end_time-start_time
+            end_time = coords[-1][2]
             
-            time_fraction = total_duration / n 
+            # evenly distributes into k sequences
+            new_times = np.linspace(
+                start_time,
+                end_time,
+                self.sampling_rate,
+                endpoint=False
+            )
             
-            for e in range(n): # (x,y,t)
-                features.append(coords[e][0])
-                features.append(coords[e][1])
-                current_fraction = time_fraction * e
-                relative_timestamp = current_fraction * total_duration + start_time
-                features.append(relative_timestamp) # NOTE: start on 0 or end on n?
+            # Utilizes linear (straight line) interpolation.
+            # Interpolates the coordinates of the evenly spaced intervals based on the original cumulative distance..
+            lon = np.interp(new_times, original_times, coords[:, 0])
+            lat = np.interp(new_times, original_times, coords[:, 1])
+            
+            for x, y, t in zip(lon, lat, new_times):
+                features.extend([x, y, t])
 
             vector.append((row['trip_id'], features)) 
     

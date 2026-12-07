@@ -17,7 +17,7 @@ VECTORIZATION METHODS
 All these implementing the same interface:
 - **[x] Frederik** src/zero_padding.py
 - **[x] Lasse** src/time_uniform_resampling.py
-- src/length_resampling.py
+- **[x] Lasse** src/length_resampling.py
 - **[ ] Frederik** src/h3_grid_vector.py
 
 CONTROLLED VARIANTS
