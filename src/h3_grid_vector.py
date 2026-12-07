@@ -34,36 +34,30 @@ def main():
     
     gdf['segment'] = gdf.geometry.apply(line_splitting)
     segments = gdf.explode('segment').drop(columns='geometry').rename(columns={'segment': 'geometry'})
-    segments = gpd.GeoDataFrame(segments, geometry="geometry", crs=gdf.crs).reset_index()
+    segments["segment_id"] = segments.groupby(level=0).cumcount()
+    segments.reset_index(drop=True, inplace=True)
+    segments = gpd.GeoDataFrame(segments, geometry="geometry", crs=gdf.crs).drop(columns=["n_points", "trip_no", "length_meters"])
     
-    print(segments.columns.tolist())
+    matches = gpd.sjoin(gdf, grid, how='inner', predicate="intersects")
     
-    # matches = gpd.sjoin(gdf, grid, how='inner', predicate="intersects")
+    d = {}
+    for _,row in matches.iterrows():
+        if row['trip_id'] in d:
+            if row['index'] in d[row['trip_id']]:
+                d[row['trip_id']][row['index']] += 1
+            else:
+                d[row['trip_id']][row['index']] = 1
+        else:
+            d[row['trip_id']] = {row['index']: 1} 
     
-    # d = {}
-    # for _,row in matches.iterrows():
-    #     if row['trip_id'] in d:
-    #         if row['index'] in d[row['trip_id']]:
-    #             d[row['trip_id']][row['index']] += 1
-    #         else:
-    #             d[row['trip_id']][row['index']] = 1
-    #     else:
-    #         d[row['trip_id']] = {row['index']: 1} 
-    
-    # max_size = len(grid)
-    # vector = []
-    # for i in d.keys():
-    #     feature_dict = [0]*max_size
-    #     for j in d[i].items():
-    #         feature_dict[j[0]] += j[1]
-    #     vector.append((i, feature_dict))
-
-            
-                
-    # fig, ax = plt.subplots(figsize=(8, 8))
-    # grid.plot(ax=ax, edgecolor="grey", facecolor="none", linewidth=0.5)
-    # gdf.plot(ax=ax, color="red", markersize=3)
-    # plt.show()
+    max_size = len(grid)
+    vector = []
+    for i in d.keys():
+        feature_dict = [0]*max_size
+        for j in d[i].items():
+            feature_dict[j[0]] += j[1]
+        vector.append((i, feature_dict))
+    return vector
     
 def line_splitting(line):
     coords = line.coords
@@ -80,37 +74,38 @@ class H3_grid_vector:
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
         gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")
         gdf.to_crs(crs='3035', inplace=True)
-        
-        
+                
         tempGrid = (gdf.make_grid(self.gridX, grid_type='square', feature_type='polygons', intersect=False)).rename('geometry').reset_index()
         grid = gpd.GeoDataFrame(tempGrid, geometry='geometry', crs=gdf.crs)
         
-        #Error i matches da et punkt for en segment får et grid point til at tælle dobbelt, 
-        
-        gdf['segment'] = gdf.geometry.apply(H3_grid_vector.line_splitting)
+        #Each trip is seperated into segments between two points, so to simultate if a trip has moved out and into a grid multiple times.
+        gdf['segment'] = gdf.geometry.apply(line_splitting)
         segments = gdf.explode('segment').drop(columns='geometry').rename(columns={'segment': 'geometry'})
-        segments = gpd.GeoDataFrame(segments, geometry="geometry", crs=gdf.crs)
+        #Each trip has their segments numbered from 0 upwards
+        segments["segment_id"] = segments.groupby(level=0).cumcount()
+        segments.reset_index(drop=True, inplace=True)
+        segments = gpd.GeoDataFrame(segments, geometry="geometry", crs=gdf.crs).drop(columns=["n_points", "trip_no", "length_meters"])
         
-        matches = gpd.sjoin(gdf, grid, how='inner', predicate="intersects")
+        #The grid is joined with the segments to get their intersection points
+        matches = gpd.sjoin(segments, grid, how='inner', predicate="intersects")
+        
+        #The result is grouped so to get a dataframe containing trid_id, grid index and a list of all segments inside that grid
+        m = matches[["trip_id", "segment_id", "index"]].drop_duplicates().groupby(["trip_id", "index"])["segment_id"].apply(list).reset_index()
         
         d = {}
-        for _,row in matches.iterrows():
-            if row['trip_id'] in d:
-                if row['index'] in d[row['trip_id']]:
-                    d[row['trip_id']][row['index']] += 1
-                else:
-                    d[row['trip_id']][row['index']] = 1
-            else:
-                d[row['trip_id']] = {row['index']: 1} 
-        
         max_size = len(grid)
-        vector = []
-        for i in d.keys():
-            feature_dict = [0]*max_size
-            for j in d[i].items():
-                feature_dict[j[0]] += j[1]
-            vector.append((i, feature_dict))
-        return vector
+        
+        #Counts number of grids intersected, but removes consecutively point that remain in the same grid, as to not count it wrongfully
+        for _,row in m.iterrows():
+            if row["trip_id"] not in d:
+                d[row["trip_id"]] = [0] * max_size
+                    
+            seg_list = row["segment_id"]
+            for i in seg_list:
+                if i-1 not in seg_list:
+                    d[row["trip_id"]][row["index"]] += 1
+                    
+        return d.items()
     
     def line_splitting(line):
         coords = line.coords
