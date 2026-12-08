@@ -19,7 +19,7 @@ class Time_uniform_resampling():
         self.time_intervals = time_intervals ##approach 1
         self.sampling_rate = sampling_rate ##approach 2
     
-    def vectorize1(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+    def vectorize1(self, df: pd.DataFrame) -> list[tuple[float, list[int | str]]]:
         """
         Instance variable (time_interval) must be denoted in seconds.
 

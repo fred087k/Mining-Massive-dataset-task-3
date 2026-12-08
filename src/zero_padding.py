@@ -11,7 +11,7 @@ class Zero_padding():
     
     # Every trip is inserted into the end vector as a tuple of (Trip_id, List[x, y, (z - start time), repeated])
     # When there is no more points in the trip, the rest of the list is filled with 0 as padding
-    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
         max_size = 0
         for _, row in df.iterrows():
             if row['n_points'] > max_size:

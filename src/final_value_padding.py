@@ -9,7 +9,7 @@ from vectorization_interface import *
 import shapely as shp
 
 class Final_value_padding():
-    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
         max_size = 0
         for _, row in df.iterrows():
             if row['n_points'] > max_size:

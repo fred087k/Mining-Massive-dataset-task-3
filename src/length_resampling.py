@@ -10,7 +10,7 @@ class Length_resampling():
         self.length_intervals = length_intervals
 
     
-    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
         """
         Idea: Every step should cover the exact same distance based on the amount of intervals provided by the user.
         

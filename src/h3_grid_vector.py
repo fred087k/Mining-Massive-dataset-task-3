@@ -71,7 +71,7 @@ class H3_grid_vector:
         self.gridX = gridX
         self.gridY = gridY
     
-    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
+    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
         gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")
         gdf.to_crs(crs='3035', inplace=True)
                 

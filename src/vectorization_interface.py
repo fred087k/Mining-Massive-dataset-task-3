@@ -5,7 +5,7 @@ import pandas as pd
 
 class Vectorization_interface(Protocol):
     # Return a list of tuples containing (trip_id, features)
-    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]: 
+    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]: 
         ...
 
     # def vectorize(df: pd.DataFrame, ) -> list[tuple[str, list[int | str]]]: 
