@@ -6,9 +6,9 @@ SEMI FOLDER STRUCTURE
 - configs/
 
 DATA PREPARATION AND TRIP BUILDING
-- **[x]** Clean the data as discussed (Spark?) scripts/clean_data.py
-- **[x]** Build trips based on discription scripts/build_trips.py
-- **[ ]** **Patrick** plot trips on qgis and do visual inspection
+- **[x] Patrick** Clean the data as discussed (Spark?) scripts/clean_data.py
+- **[x] Patrick** Build trips based on discription scripts/build_trips.py
+- **[ ] Patrick** plot trips on qgis and do visual inspection
 
 VECTORIZATION METHODS
 - **[x]** **Frederik** We need one shared interface:
@@ -25,13 +25,13 @@ CONTROLLED VARIANTS
 - Build semi-synthetic trips as discussed scripts/build_semi-synthetic_data.py
 
 EVALUATIN AND REFERENCES
-- resample trips to generate pairs (save pairings (trip_id))
+- **[ ] Patrick** resample trips to generate pairs (save pairings (trip_id))
 - **[ ] Frederik** results/compute_vector_distance.py (Euclidean/Cosine)
-- results/compute_reference_distance.py
-- results/compute_spearman.py
-- results/reconstruction_error.py (Fréchet between n-point polyline and original trip)
-- results/padding_distortion.py (distance between pairs of similar length and not similar length)
-- results/ARI_NMI.py
+- **[ ] Patrick** results/compute_reference_distance.py
+- **[ ] Patrick** results/compute_spearman.py
+- **[ ] Patrick** results/reconstruction_error.py (Fréchet between n-point polyline and original trip)
+- **[ ] Patrick** results/padding_distortion.py (distance between pairs of similar length and not similar length)
+- **[ ] Patrick** results/ARI_NMI.py
 - results/silhouettes.py
 - Time each stage: trip building, vectorization, clustering, evaluation
     results/timing_"METHOD".py (opdeles per metode)
