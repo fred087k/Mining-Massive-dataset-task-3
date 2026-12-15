@@ -1,4 +1,4 @@
-from vectorization_interface import *
+from .vectorization_interface import *
 import shapely as shp
 import numpy as np
 from haversine import haversine_vector
@@ -25,41 +25,31 @@ class Length_resampling():
             coords = np.asarray(shp.from_wkt(row['wkt']).coords)            
             original_positions = coords[:, :2] #(x,y) matrix
                         
-            # Geodesic distance - shortest path across an ellipsic earth-like surface.
-            # TODO: consider haversine vs geodesic
-            # NOTE from Patrick: I use haversine in the cleaning and building scripts. Also it can be vectorized so it works faster than geodesic
-            distances = [
-                geodesic(p1[::-1], p2[::-1]).meters
-                for p1, p2 in zip(original_positions[:-1], original_positions[1:])
-                ]
-            
-            """ 
-            pts = coords[:, 1::-1]
-            distances = haversine_vector(pts[:-1], pts[1:], unit='m')
-            """
-            
+            distances = haversine_vector(original_positions[:-1], original_positions[1:], unit='m')
             
             cumulative_distance = np.insert(np.cumsum(distances), 0, 0)
             full_cumulative_dist = cumulative_distance[-1]
             
-            # evenly distributes into #length_intervals sequences
+            # evenly distributes into #length_intervals-1 sequences (NOTE: -1 due to endpoint=False )
             new_distances = np.linspace(
                 0,
                 full_cumulative_dist, 
                 self.length_intervals, 
-                endpoint=False # NOTE: Why false?
+                endpoint=True 
             )
-            # NOTE: We need to choose: Relative or Absolute time?
             
             # Utilizes linear (straight line) interpolation.
             # Interpolates the coordinates of the evenly spaced intervals based on the original cumulative distance.
             lon = np.interp(new_distances, cumulative_distance, coords[:, 0])
             lat = np.interp(new_distances, cumulative_distance, coords[:, 1])
             
+            # Implementing relative timestamps:
+            relative_timestamps=coords[:,2] - coords[:,2][0]
+            
             new_times = np.interp(
                 new_distances,
                 cumulative_distance,
-                coords[:,2]
+                relative_timestamps
                 )
             
             for x, y, t in zip(lon, lat, new_times):

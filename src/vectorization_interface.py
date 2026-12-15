@@ -12,5 +12,3 @@ class Vectorization_interface(Protocol):
         ...
 
     # def vectorize(df: pd.DataFrame, ) -> list[tuple[str, list[int | str]]]: 
-
-git commit -m "h3 didnt work before, should now. Also returns a sparsevector from scipy"
