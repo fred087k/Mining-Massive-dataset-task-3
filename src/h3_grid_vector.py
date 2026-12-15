@@ -40,8 +40,8 @@ class H3_grid_vector:
 
     def __init__(self, resolution: int, minLng: float, minLat: float, maxLng: float, maxLat: float):
         self.resolution = resolution
-        self.resolution = universe = H3_grid_vector.bbox_to_cells(minLng, minLat, maxLng, maxLat, self.resolution)
-        self.cell_id = {c: i for i, c in enumerate(universe)}
+        self.universe = H3_grid_vector.bbox_to_cells(minLng, minLat, maxLng, maxLat, self.resolution)
+        self.cell_id = {c: i for i, c in enumerate(self.universe)}
 
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
         '''
