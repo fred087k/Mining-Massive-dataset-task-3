@@ -17,7 +17,7 @@ from collections import Counter
 # from pyspark.ml.linalg import Vectors
 # from pyspark.sql import SparkSession
 
-from vectorization_interface import *
+from .vectorization_interface import *
 
 # spark = SparkSession.builder.getOrCreate()
 
