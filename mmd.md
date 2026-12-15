@@ -32,8 +32,10 @@ EVALUATIN AND REFERENCES
 - **[ ] Patrick** results/reconstruction_error.py (Fréchet between n-point polyline and original trip)
 - **[ ] Patrick** results/padding_distortion.py (distance between pairs of similar length and not similar length)
 - **[ ] Patrick** results/ARI_NMI.py
-- results/silhouettes.py
-- Time each stage: trip building, vectorization, clustering, evaluation
+- **[ ] Lasse** src/clustering.py
+
+- **[ ] Lasse** results/silhouettes.py
+- **[ ] Lasse** Time each stage: trip building, vectorization, clustering, evaluation
     results/timing_"METHOD".py (opdeles per metode)
 
 TUNING

@@ -2,6 +2,8 @@ import folium
 from length_resampling import *
 from time_uniform_resampling import *
 from zero_padding import *
+from final_value_padding import *
+from h3_grid_vector import *
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
@@ -16,14 +18,14 @@ def main():
         # lige nu kan zero-padding udgøre den "oprindelige" for hurtig sammenligning.
     
     trajectories_to_visualize = []
-    # trajectories_to_visualize.append(Length_resampling(10).vectorize(df[:4]))
+    trajectories_to_visualize.append(Length_resampling(10).vectorize(df[:4]))
     # trajectories_to_visualize.append(Time_uniform_resampling(10).vectorize2(df[:4]))
-    trajectories_to_visualize.append(Zero_padding.vectorize(df[:4]))
+    # trajectories_to_visualize.append(Length)
     print(trajectories_to_visualize)
     visualize(trajectories_to_visualize)
 
 
-def visualize(trajectories, output="../html/zero.html"):
+def visualize(trajectories, output="../html/LENGTH2.html"):
     m = folium.Map(zoom_start=12)
     points = []
 

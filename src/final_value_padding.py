@@ -5,7 +5,7 @@ os.environ["PROJ_DATA"] = proj_dir
 os.environ["PROJ_LIB"] = proj_dir
 ##############################################################################################################
 
-from vectorization_interface import *
+from .vectorization_interface import *
 import shapely as shp
 
 class Final_value_padding():
