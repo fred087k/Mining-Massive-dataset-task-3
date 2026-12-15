@@ -1,119 +1,107 @@
 ########################Frederik stuff##################################################################
 import os
+
+
 proj_dir = r"C:\Users\ftc\anaconda3\envs\massiveData\Library\share\proj"
 os.environ["PROJ_DATA"] = proj_dir
 os.environ["PROJ_LIB"] = proj_dir
 ##############################################################################################################
 
+import numpy as np
 from pathlib import Path
 import geopandas as gpd
-from matplotlib import pyplot as plt
 import shapely as shp
+import h3
+from scipy import sparse
+from collections import Counter
+# from pyspark.ml.linalg import Vectors
+# from pyspark.sql import SparkSession
 
 from vectorization_interface import *
 
+# spark = SparkSession.builder.getOrCreate()
 
-##############################################################################################################
-#For testing
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
+class H3_grid_vector: 
+    ''' Maps trajectories to a H3 Grid
 
-def main():
-    df = pd.read_csv(INPUT, delimiter=',')
+    Args:
+        minLng: Minimum longitude of the universe
+        minLat: Minimum lattitude of the universe
+        maxLng: Maximum longitude of the universe
+        maxLat: Maximum lattitude of the universe 
+        resolution: The resolution of the h3 grids, from 0 (coarse) to 15 (finest)
 
-    gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")
-    gdf.to_crs(crs='3035', inplace=True)
-    
-    gridX = 10000
-    gridY = gridX
-    
-    tempGrid = (gdf.make_grid(gridX, grid_type='square', feature_type='polygons', intersect=False)).rename('geometry').reset_index()
-    grid = gpd.GeoDataFrame(tempGrid, geometry='geometry', crs=gdf.crs)
-    
-    #Error i matches da et punkt for en segment får et grid point til at tælle dobbelt, 
-    
-    gdf['segment'] = gdf.geometry.apply(line_splitting)
-    segments = gdf.explode('segment').drop(columns='geometry').rename(columns={'segment': 'geometry'})
-    segments["segment_id"] = segments.groupby(level=0).cumcount()
-    segments.reset_index(drop=True, inplace=True)
-    segments = gpd.GeoDataFrame(segments, geometry="geometry", crs=gdf.crs).drop(columns=["n_points", "trip_no", "length_meters"])
-    
-    matches = gpd.sjoin(gdf, grid, how='inner', predicate="intersects")
-    
-    d = {}
-    for _,row in matches.iterrows():
-        if row['trip_id'] in d:
-            if row['index'] in d[row['trip_id']]:
-                d[row['trip_id']][row['index']] += 1
-            else:
-                d[row['trip_id']][row['index']] = 1
-        else:
-            d[row['trip_id']] = {row['index']: 1} 
-    
-    max_size = len(grid)
-    vector = []
-    for i in d.keys():
-        feature_dict = [0]*max_size
-        for j in d[i].items():
-            feature_dict[j[0]] += j[1]
-        vector.append((i, feature_dict))
-    return vector
-    
-def line_splitting(line):
-    coords = line.coords
-    return [shp.LineString([coords[i], coords[i + 1]]) for i in range(len(coords) - 1)]
-  
-#For testing
-##############################################################################################################
+    Attribues:
+        resolution: The resolution of the h3 grids
+        universe: All grids that the trajectories should be within
+        cell_id: The id for each grid. Id's only work on this specific universe. New id's will be found for new universes.
 
-# NOTE: Have we just dropped to use the H3 library?
-class H3_grid_vector:    
-    def __init__(self, gridX, gridY):
-        self.gridX = gridX
-        self.gridY = gridY # NOTE: We never use this? should we?
-    
+    '''
+
+    def __init__(self, resolution: int, minLng: float, minLat: float, maxLng: float, maxLat: float):
+        self.resolution = resolution
+        self.universe = H3_grid_vector.bbox_to_cells(minLng, minLat, maxLng, maxLat, self.resolution)
+        self.cell_id = {c: i for i, c in enumerate(self.universe)}
+
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
-        gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")
-        gdf.to_crs(crs='3035', inplace=True)
-         
-        # NOTE: This might fuck us up when we test with semi-synthetic data since it creates based on the df and that can change from batch to batch       
-        tempGrid = (gdf.make_grid(self.gridX, grid_type='square', feature_type='polygons', intersect=False)).rename('geometry').reset_index()
-        grid = gpd.GeoDataFrame(tempGrid, geometry='geometry', crs=gdf.crs)
-        
-        #Each trip is seperated into segments between two points, so to simultate if a trip has moved out and into a grid multiple times.
-        gdf['segment'] = gdf.geometry.apply(line_splitting)
-        segments = gdf.explode('segment').drop(columns='geometry').rename(columns={'segment': 'geometry'})
-        #Each trip has their segments numbered from 0 upwards
-        segments["segment_id"] = segments.groupby(level=0).cumcount()
-        segments.reset_index(drop=True, inplace=True)
-        segments = gpd.GeoDataFrame(segments, geometry="geometry", crs=gdf.crs).drop(columns=["n_points", "trip_no", "length_meters"])
-        
-        #The grid is joined with the segments to get their intersection points
-        matches = gpd.sjoin(segments, grid, how='inner', predicate="intersects") # NOTE: Do we want to use intersects? Get hits on touches
-        
-        #The result is grouped so to get a dataframe containing trid_id, grid index and a list of all segments inside that grid
-        m = matches[["trip_id", "segment_id", "index"]].drop_duplicates().groupby(["trip_id", "index"])["segment_id"].apply(list).reset_index()
-        
-        d = {}
-        max_size = len(grid)
-        
-        #Counts number of grids intersected, but removes consecutively point that remain in the same grid, as to not count it wrongfully
-        for _,row in m.iterrows():
-            if row["trip_id"] not in d:
-                d[row["trip_id"]] = [0] * max_size
-                    
-            seg_list = row["segment_id"]
-            for i in seg_list:
-                if i-1 not in seg_list: # NOTE: Is this a potential bottleneck?
-                    d[row["trip_id"]][row["index"]] += 1
-                    
-        return d.items()
-    
-    def line_splitting(line):
-        coords = line.coords
-        return [shp.LineString([coords[i], coords[i + 1]]) for i in range(len(coords) - 1)]
+        '''
+        Idea: Divide the world into grids, then track a trajectory's journey by what grids it enters, and how many times
 
+        1. Find the world the trajectories lives in and order them by cell id
+        2. Split Trajectories into smaller segments
+        3. Find the grids these segments have moved in, and sum by trip_id
+        '''
+        gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")        
+    
+        res = []
+    
+        for _, row in gdf.iterrows():
+            points = row["geometry"].coords
+    
+            counts = Counter(H3_grid_vector.trajectory_visits(points, self.resolution, self.cell_id))
+    
+            data = np.fromiter(counts.values(), dtype=float)
+            idx = np.fromiter(counts.keys(), dtype=int)
+    
+            dict_vector = sparse.coo_array((data, (np.zeros(len(idx)), idx)), shape=(1, len(self.cell_id))).tocsr()
+            # dict_vector = sparse.coo_array((data, (idx, )), shape=(len(self.cell_id, ))) 
+    
+            res.append((row["trip_id"], dict_vector)) # NOTE with scipy
+            # res.append((row["trip_id"], Vectors.sparse(len(self.cell_id), dict(counts)))) # NOTE with spark
+    
+        return res
         
-        
-if __name__ == '__main__':
-    main()
+    def trajectory_visits(points, resolution, cell_id):
+        pathList = []
+        for a, b in zip(points, points[1:]):
+            ca = h3.latlng_to_cell(a[1], a[0], resolution) 
+            cb = h3.latlng_to_cell(b[1], b[0], resolution)
+    
+            try:
+                seg = h3.grid_path_cells(ca, cb) if ca != cb else [ca]
+            except Exception as e:
+                print(type(e).__name__, e, ca, cb)
+                seg = [ca, cb]
+    
+            for c in seg:
+                x = cell_id.get(c)
+                if x is None:
+                    continue
+                if not pathList or pathList[-1] != x:
+                    pathList.append(x)
+    
+        return pathList
+    
+    def bbox_to_cells(minLng, minLat, maxLng, maxLat, resolution):
+    
+        pad_km = h3.average_hexagon_edge_length(resolution, unit="km") * 2
+        pad_deg = pad_km / 111.1 # NOTE this works for lattitude, but can be wrong if the longitude is further north or south 
+    
+        minLat -= pad_deg
+        minLng -= pad_deg
+        maxLat += pad_deg
+        maxLng += pad_deg
+    
+        poly = h3.LatLngPoly( [(minLat, minLng), (maxLat, minLng), (maxLat, maxLng), (minLat, maxLng)])
+    
+        return sorted(h3.polygon_to_cells(poly, resolution))
