@@ -11,7 +11,7 @@ def main():
 class Time_uniform_resampling():
     """
     Currently two suggested approaches.
-    APPROACH 1 Amount of N (datapoints) is kept the same, but the total duration is changed.
+    APPROACH 1: Amount of N (datapoints) is kept the same, but the total duration is changed. 
     APPROACH 2: Total duration is kept, but the amount of n is changed. (THIS IS THE ONE WE DISCUSSED).
     """
 
@@ -35,19 +35,20 @@ class Time_uniform_resampling():
             n = len(coords)-1
             time_fraction = n / self.time_intervals
 
-            for e in range(n): # (x,y,t)
+            for e in range(n): # (x,y,t) # NOTE: We drop the last coordinate with range(n) right?
                 features.append(coords[e][0])
                 features.append(coords[e][1])
                 current_fraction = time_fraction * e
                 relative_timestamp = current_fraction * self.time_intervals + start_time
-                features.append(relative_timestamp) # NOTE: start on 0 or end on n?
-
+                features.append(relative_timestamp) # NOTE: start on 0 or end on n? 
+                # NOTE: You must end on start_time + (n * time_intervals) right?
+                # NOTE: (n / self.time_intervals) * e * self.time_intervals + start_time = n * e + start_time. Something is wrong here.
             vector.append((row['trip_id'], features))
 
         return vector            
 
     def vectorize2(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
-       """"
+       """
        This is the one we actually discussed.
        
        Instance variable (sampling rate) must be an integer. 
@@ -71,8 +72,9 @@ class Time_uniform_resampling():
                 start_time,
                 end_time,
                 self.sampling_rate,
-                endpoint=False
+                endpoint=False # NOTE: Why false?
             )
+            # NOTE: We need to choose: Relative or Absolute time?
             
             # Utilizes linear (straight line) interpolation.
             # Interpolates the coordinates of the evenly spaced intervals based on the original cumulative distance..

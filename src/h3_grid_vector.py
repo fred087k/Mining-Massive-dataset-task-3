@@ -66,15 +66,17 @@ def line_splitting(line):
 #For testing
 ##############################################################################################################
 
+# NOTE: Have we just dropped to use the H3 library?
 class H3_grid_vector:    
     def __init__(self, gridX, gridY):
         self.gridX = gridX
-        self.gridY = gridY
+        self.gridY = gridY # NOTE: We never use this? should we?
     
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
         gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")
         gdf.to_crs(crs='3035', inplace=True)
-                
+         
+        # NOTE: This might fuck us up when we test with semi-synthetic data since it creates based on the df and that can change from batch to batch       
         tempGrid = (gdf.make_grid(self.gridX, grid_type='square', feature_type='polygons', intersect=False)).rename('geometry').reset_index()
         grid = gpd.GeoDataFrame(tempGrid, geometry='geometry', crs=gdf.crs)
         
@@ -87,7 +89,7 @@ class H3_grid_vector:
         segments = gpd.GeoDataFrame(segments, geometry="geometry", crs=gdf.crs).drop(columns=["n_points", "trip_no", "length_meters"])
         
         #The grid is joined with the segments to get their intersection points
-        matches = gpd.sjoin(segments, grid, how='inner', predicate="intersects")
+        matches = gpd.sjoin(segments, grid, how='inner', predicate="intersects") # NOTE: Do we want to use intersects? Get hits on touches
         
         #The result is grouped so to get a dataframe containing trid_id, grid index and a list of all segments inside that grid
         m = matches[["trip_id", "segment_id", "index"]].drop_duplicates().groupby(["trip_id", "index"])["segment_id"].apply(list).reset_index()
@@ -102,7 +104,7 @@ class H3_grid_vector:
                     
             seg_list = row["segment_id"]
             for i in seg_list:
-                if i-1 not in seg_list:
+                if i-1 not in seg_list: # NOTE: Is this a potential bottleneck?
                     d[row["trip_id"]][row["index"]] += 1
                     
         return d.items()

@@ -7,7 +7,7 @@ import shapely as shp
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
 
-class Zero_padding():
+class Zero_padding():  
     
     # Every trip is inserted into the end vector as a tuple of (Trip_id, List[x, y, (z - start time), repeated])
     # When there is no more points in the trip, the rest of the list is filled with 0 as padding

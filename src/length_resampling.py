@@ -27,10 +27,17 @@ class Length_resampling():
                         
             # Geodesic distance - shortest path across an ellipsic earth-like surface.
             # TODO: consider haversine vs geodesic
+            # NOTE from Patrick: I use haversine in the cleaning and building scripts. Also it can be vectorized so it works faster than geodesic
             distances = [
                 geodesic(p1[::-1], p2[::-1]).meters
                 for p1, p2 in zip(original_positions[:-1], original_positions[1:])
                 ]
+            
+            """ 
+            pts = coords[:, 1::-1]
+            distances = haversine_vector(pts[:-1], pts[1:], unit='m')
+            """
+            
             
             cumulative_distance = np.insert(np.cumsum(distances), 0, 0)
             full_cumulative_dist = cumulative_distance[-1]
@@ -40,8 +47,9 @@ class Length_resampling():
                 0,
                 full_cumulative_dist, 
                 self.length_intervals, 
-                endpoint=False
+                endpoint=False # NOTE: Why false?
             )
+            # NOTE: We need to choose: Relative or Absolute time?
             
             # Utilizes linear (straight line) interpolation.
             # Interpolates the coordinates of the evenly spaced intervals based on the original cumulative distance.

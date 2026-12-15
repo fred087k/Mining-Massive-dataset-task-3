@@ -7,6 +7,7 @@ from pathlib import Path
 import shapely as shp
 import csv
 
+# NOTE: We need to define INPUT
 def main():
     df = pd.read_csv(INPUT, delimiter=',')
     # test_zero_vectorized(df)
@@ -16,7 +17,7 @@ def main():
 
 # Jeg kan se, at der eksisterer trips med op til n_points = 44195 (manuel inspektion).
 def test_zero_vectorized(df):
-    zero_vectorized = Zero_padding.vectorize1(df)
+    zero_vectorized = Zero_padding.vectorize(df)
     print("Longest trip count from this vectorization: "+ str(len(zero_vectorized[0][1]) // 3))
 
     # np.savetxt('../csv/zero_padding.csv', zero_vectorized, delimiter=',', fmt='%s')
@@ -41,7 +42,7 @@ def test_length_uniform_resampling(df, intervals):
         )
 
 def test_time_uniform_resampling_approach_1(df, intervals):
-    time_uniform_resampled = Time_uniform_resampling(intervals).vectorize1(df)
+    time_uniform_resampled = Time_uniform_resampling(time_intervals=intervals).vectorize1(df)
 
     with open('../csv/time_uniform_approach_1_TESTING.csv', 'w', newline='') as f:
         writer = csv.writer(f)
@@ -53,8 +54,7 @@ def test_time_uniform_resampling_approach_1(df, intervals):
 
 def test_time_uniform_resampling_approach_2(df, rate):
     """ This is the one we actually discussed """
-    time_uniform_resampled = Time_uniform_resampling(rate).vectorize2(df)
-
+    time_uniform_resampled = Time_uniform_resampling(sampling_rate=rate).vectorize2(df)
     with open('../csv/time_uniform_approach_2_TESTING.csv', 'w', newline='') as f:
         writer = csv.writer(f)
 
