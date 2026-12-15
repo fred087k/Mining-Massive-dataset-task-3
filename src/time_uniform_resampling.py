@@ -8,12 +8,11 @@ def main():
     ...
 
 class Time_uniform_resampling():
-    """
-    Currently two suggested approaches.
-    APPROACH 1: Amount of N (datapoints) is kept the same, but the total duration is changed. 
-    APPROACH 2: Total duration is kept, but the amount of n is changed. (THIS IS THE ONE WE DISCUSSED).
-    """
-    def __init__(self, time_intervals=600, sampling_rate=10):
+    
+    def __init__(self, sampling_rate=10):
+        """
+        Number of intervals to split trip into.
+        """
         self.sampling_rate = sampling_rate ##approach 2
     
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:

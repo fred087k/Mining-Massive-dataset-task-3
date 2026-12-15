@@ -33,6 +33,8 @@ Example:
 * "rows" denotes the amount of rows from nari_dynamic.csv
 * "intervals" denotes the dynamic parameter of the length and time resmpling vectorizations. 
 
+TODO: MAKE THE RESULTS AN AVERAGE OF MULTIPLE RUNS!
+
 """
 
 
