@@ -2,6 +2,7 @@
 ## Allows us to access files from another folder.
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import os
@@ -10,10 +11,10 @@ import psutil
 import getpass
 import time
 from scripts import clean_data, build_trips
-from src import length_resampling, time_uniform_resampling, zero_padding, final_value_padding, h3_grid_vector
+from src import length_resampling, time_uniform_resampling, zero_padding, final_value_padding, h3_grid_vector, vectorization_interface
 import pandas as pd
 import argparse
-import geopandas as gpd
+import shapely
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
@@ -82,40 +83,33 @@ def time_trip_building() -> None:
     
 def time_vectorization(df, intervals) -> None:
     print("\n -- VECTORIZAION -- \n")
-    # ZERO-PADDING
-    start = time.perf_counter()
-    zero_vectorized = zero_padding.Zero_padding().vectorize(df)
-    end = time.perf_counter()
-    elapsed = end - start
-    print(f'* Time taken Zero-Padding: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns')
-    print("Largest point count from this Zero-Padding: "+ str(len(zero_vectorized[0][1]) // 3))
-    # FINAL VALUE PADDING
-    start = time.perf_counter()
-    final_value_pad = final_value_padding.Final_value_padding().vectorize(df)
-    end = time.perf_counter()
-    elapsed = end - start
-    print(f'* Time taken Final-Value-Padding: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns')
-    print("Final-Value Padded vectors with trip length: "+ str(len(final_value_pad[0][1]) // 3))
-    # LENGTH RESAMPLING
-    start = time.perf_counter()
-    length_resampling.Length_resampling(intervals).vectorize(df)
-    end = time.perf_counter()
-    elapsed = end - start
-    print(f'* Time taken Length-Resampling: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns, divided into {intervals} intervals.')
-    start = time.perf_counter()
-    # TIME-UNIFORM RESAMPLING
-    time_uniform_resampling.Time_uniform_resampling(intervals).vectorize(df)
-    end = time.perf_counter()
-    elapsed = end - start
-    print(f'* Time taken Time-Uniform-Resampling: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns, divided into {intervals} intervals.')
-    # H3 GRID VECTOR
-    start = time.perf_counter() # NOTE Either here or after bounds was found out
-    gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")        
-    minLng, minLat, maxLng, maxLat = gdf.total_bounds
-    h3_grid_vector.H3_grid_vector(7, minLng, minLat, maxLng, maxLat).vectorize(df)
-    end = time.perf_counter()
-    elapsed = end - start
-    print(f'* Time taken H3 Grid vectorization: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns, divided into {intervals} intervals.')
+
+    geoms = shapely.from_wkt(df['wkt'].to_numpy())
+    minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
+    resolution = 7
+
+    vector_strategies: list[vectorization_interface.Vectorization_interface] = [
+        time_uniform_resampling.Time_uniform_resampling(intervals),
+        length_resampling.Length_resampling(intervals),
+        zero_padding.Zero_padding(),
+        final_value_padding.Final_value_padding(),
+        h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
+    ]
+
+    for strategies in vector_strategies:
+        start = time.perf_counter()
+        vectorized = strategies.vectorize(df)
+        end = time.perf_counter()
+        elapsed = end - start
+        print(f'* Time taken {type(strategies).__name__}: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns')
+        if isinstance(strategies, (zero_padding.Zero_padding, final_value_padding.Final_value_padding)):
+            print(f"Largest point count from this {type(strategies).__name__}: "+ str(len(vectorized[0][1]) // 3))
+        elif isinstance(strategies, (time_uniform_resampling.Time_uniform_resampling, length_resampling.Length_resampling)):
+            print(f'divided into {intervals} intervals.')
+        elif isinstance(strategies, h3_grid_vector.H3_grid_vector):
+            print(f'with grid resolution {resolution}.')
+        
+    
     
 def time_clustering() -> None:
     ...

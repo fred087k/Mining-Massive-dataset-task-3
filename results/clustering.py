@@ -12,10 +12,11 @@ from pyspark.ml.feature import (
     VectorAssembler,
     StandardScaler
 )
-from src import time_uniform_resampling
+from src import time_uniform_resampling, length_resampling, h3_grid_vector, zero_padding, final_value_padding, vectorization_interface
 from pyspark.ml.linalg import Vectors
 import pandas as pd
 import matplotlib.pyplot as plt
+import shapely
 
 """
 
@@ -47,15 +48,30 @@ spark = SparkSession.builder \
 def main():
     df = pd.read_csv(INPUT, delimiter=',')
     # NOTE: CONDENSED DATASET.
+
+    # NOTE This is for h3_grid_vector to run, ucomment when running on h3_grid, also important h3_grid runs on pyspark SparseVector
+    # geoms = shapely.from_wkt(df['wkt'].to_numpy())
+    # minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
+    # resolution = 7
+
+    intervals = 10
+    # NOTE When you want another vectorization strategy just uncomment it
+    vector_strategies: list[vectorization_interface.Vectorization_interface] = [
+        time_uniform_resampling.Time_uniform_resampling(intervals),
+        # length_resampling.Length_resampling(intervals),
+        # zero_padding.Zero_padding(),
+        # final_value_padding.Final_value_padding(),
+        # h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
+    ]
     
-    # TIME UNIFORM RESAMPLED
-    time_uniform_resampled = time_uniform_resampling.Time_uniform_resampling(10).vectorize(df[:1000]) 
-    training_df, test_df, scaler = prepare_data(time_uniform_resampled)
-    kmeans_model, test_predictions, training_predictions = k_means_on_resampled(training_df,test_df, scaler, 3, 10)
-    print("test:")
-    get_silhoutte_width_score(test_predictions)
-    print("training:")
-    get_silhoutte_width_score(training_predictions)
+    for i in vector_strategies:
+        vectorized = i.vectorize(df[:1000])
+        training_df, test_df, scaler = prepare_data(vectorized)
+        kmeans_model, test_predictions, training_predictions = k_means_on_resampled(training_df,test_df, scaler, 3, 10)
+        print("test:")
+        get_silhoutte_width_score(test_predictions)
+        print("training:")
+        get_silhoutte_width_score(training_predictions)
     
     # NOTE: OVERVEJ AT LAV PCA FOR EN MENINGSFULD PLOT - DET NEDENSTÅEDNE BRUGER KUN TO FEATURES UD AF FX 30 (HVIS LENGTH=10).
     # plot_result_of_clustering(test_predictions, kmeans_model) 
