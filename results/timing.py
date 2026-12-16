@@ -13,6 +13,7 @@ from scripts import clean_data, build_trips
 from src import length_resampling, time_uniform_resampling, zero_padding, final_value_padding, h3_grid_vector
 import pandas as pd
 import argparse
+import geopandas as gpd
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
@@ -32,6 +33,8 @@ Example:
 
 * "rows" denotes the amount of rows from nari_dynamic.csv
 * "intervals" denotes the dynamic parameter of the length and time resmpling vectorizations. 
+
+TODO: MAKE THE RESULTS AN AVERAGE OF MULTIPLE RUNS!
 
 """
 
@@ -106,7 +109,13 @@ def time_vectorization(df, intervals) -> None:
     elapsed = end - start
     print(f'* Time taken Time-Uniform-Resampling: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns, divided into {intervals} intervals.')
     # H3 GRID VECTOR
-    ...
+    start = time.perf_counter() # NOTE Either here or after bounds was found out
+    gdf = gpd.GeoDataFrame(df, geometry= gpd.GeoSeries.from_wkt(df['wkt']), crs="EPSG:4326")        
+    minLng, minLat, maxLng, maxLat = gdf.total_bounds
+    h3_grid_vector.H3_grid_vector(7, minLng, minLat, maxLng, maxLat).vectorize(df)
+    end = time.perf_counter()
+    elapsed = end - start
+    print(f'* Time taken H3 Grid vectorization: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns, divided into {intervals} intervals.')
     
 def time_clustering() -> None:
     ...
