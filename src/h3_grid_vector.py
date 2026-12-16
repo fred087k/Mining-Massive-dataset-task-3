@@ -14,12 +14,9 @@ import shapely as shp
 import h3
 from scipy import sparse
 from collections import Counter
-# from pyspark.ml.linalg import Vectors
-# from pyspark.sql import SparkSession
+from pyspark.ml.linalg import Vectors
 
 from .vectorization_interface import *
-
-# spark = SparkSession.builder.getOrCreate()
 
 class H3_grid_vector: 
     ''' Maps trajectories to a H3 Grid
@@ -45,7 +42,16 @@ class H3_grid_vector:
 
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
         '''
-        Idea: Divide the world into grids, then track a trajectory's journey by what grids it enters, and how many times
+        Attributes:
+            df: Dataframe containing all trajectories to be vectorized
+        
+        Returns:
+            A list of tuples containing, for each trip / trajectory, its trip_id 
+            and a pyspark SparseVector representing a dictionary with an entry for each grid id in the universe 
+            and how many times it has been entered by that specific trajectory
+
+        Idea: 
+            Divide the world into grids, then track a trajectory's journey by what grids it enters, and how many times
 
         1. Find the world the trajectories lives in and order them by cell id
         2. Split Trajectories into smaller segments
@@ -60,14 +66,14 @@ class H3_grid_vector:
     
             counts = Counter(H3_grid_vector.trajectory_visits(points, self.resolution, self.cell_id))
     
-            data = np.fromiter(counts.values(), dtype=float)
-            idx = np.fromiter(counts.keys(), dtype=int)
+            # data = np.fromiter(counts.values(), dtype=float)
+            # idx = np.fromiter(counts.keys(), dtype=int)
     
-            dict_vector = sparse.coo_array((data, (np.zeros(len(idx)), idx)), shape=(1, len(self.cell_id))).tocsr()
+            # dict_vector = sparse.coo_array((data, (np.zeros(len(idx)), idx)), shape=(1, len(self.cell_id))).tocsr()
             # dict_vector = sparse.coo_array((data, (idx, )), shape=(len(self.cell_id, ))) 
     
-            res.append((row["trip_id"], dict_vector)) # NOTE with scipy
-            # res.append((row["trip_id"], Vectors.sparse(len(self.cell_id), dict(counts)))) # NOTE with spark
+            # res.append((row["trip_id"], dict_vector)) # NOTE with scipy
+            res.append((row["trip_id"], Vectors.sparse(len(self.cell_id), dict(counts)))) # NOTE with spark
     
         return res
         
