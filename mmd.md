@@ -27,6 +27,8 @@ CONTROLLED VARIANTS
 EVALUATIN AND REFERENCES
 - **[ ] Patrick** resample trips to generate pairs (save pairings (trip_id))
 - **[ ] Frederik** results/compute_vector_distance.py (Euclidean/Cosine)
+- **[ ] Patrick** results/compute_reference_distance.py
+- **[X] Patrick** results/compute_spearman.py
 - **[X] Patrick** results/compute_reference_distance.py
 - **[ ] Patrick** results/compute_spearman.py
 - **[ ] Patrick** results/reconstruction_error.py (Fréchet between n-point polyline and original trip)
