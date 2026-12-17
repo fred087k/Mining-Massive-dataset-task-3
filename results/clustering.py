@@ -6,152 +6,223 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pyspark.ml.clustering import KMeans
 from pyspark.ml.evaluation import ClusteringEvaluator
 from pyspark.sql import SparkSession
-from pyspark.ml import Pipeline
+from pyspark.ml.linalg import DenseVector, Vectors
 from pyspark.ml.feature import (
     Imputer,
     VectorAssembler,
-    StandardScaler
+    StandardScaler,
+    Normalizer
 )
+from pyspark.ml import PipelineModel
 from src import time_uniform_resampling, length_resampling, h3_grid_vector, zero_padding, final_value_padding, vectorization_interface
 from pyspark.ml.linalg import Vectors
 import pandas as pd
 import matplotlib.pyplot as plt
 import shapely
+import argparse
+from scipy.sparse import issparse
+
+"""
+Implements normal k-means clusterring.
+
+DOES NOT WORK FOR H3_VECTORIZATION.
+- PROBLEM: The resulting centraoids are exactly the same positions, therefore spark sees k=1 and that is not allowed.
+--- I think it is due to the extreme sparsity of the data, but unsure?
+--- Have tried to fix with normalizing the data and using the cosine measure, but I don't think it helped
+
+CLI args:
+--rows
+--intervals
+--maxK
+--maxIterations
+
+
+TODO: 
+- Hypertune starting centroids placements?
 
 """
 
-NOTE: uses euclidiean distance; however, our coordinates uses haversine vector. 
-Not a problem for small distances, but can get distorted over large distances.
-
-Dense vectors stores every value in a list, whhile sparse vectors only stores the non-zero values and their positions. 
-PLEASE NOTE: IT IS NOT STRICTLY NECESSARY TO DO THE TEST/TRAIN SPLIT, AS WE ARE WORKING WITH UNSUPERVISED LEARNING. 
-    HOWEVER, IT IS IMPLEMENTED HERE IF WE WANT TO USE IT. 
-
-
-IDÉ TIL RAPPORT:
-- Plot cluster centers på et kort (cluster center = average trip for this group)
-    DETTE KRÆVER DOG, AT VÆRDIERNES SKALERING BLIVER REVERSED.
-- plot nogle af de individuelle trajectories, sammen med deres average trajectory.
-
-"""
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
 
- # Create Spark session...?
-spark = SparkSession.builder \
-        .appName("MyFirstSparkApp") \
-        .master("local[*]") \
-        .getOrCreate()
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--rows", type=int, default=1000) # size of df
+parser.add_argument("--intervals", type=int, default=10) # length of vectors in the resampling methods
+parser.add_argument("--maxK", type=int, default=6) # for the k means alg
+parser.add_argument("--maxIterations", type=int, default=50) # for the k means alg
+args = parser.parse_args()
+
+
+# Needs enough ressources, otherwise will crash
+spark = (
+    SparkSession.builder
+    .appName("Clustering")
+    .master("local[*]")
+    .config("spark.driver.memory", "12g")
+    .config("spark.driver.maxResultSize", "4g")
+    .getOrCreate()
+)
 
 
 def main():
+    
+    # The spark ui hosted on :4040. 
+    print(f"Spark UI:{spark.sparkContext.uiWebUrl}")
+    
     df = pd.read_csv(INPUT, delimiter=',')
-    # NOTE: CONDENSED DATASET.
 
     # NOTE This is for h3_grid_vector to run, ucomment when running on h3_grid, also important h3_grid runs on pyspark SparseVector
-    # geoms = shapely.from_wkt(df['wkt'].to_numpy())
-    # minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
-    # resolution = 7
+    geoms = shapely.from_wkt(df['wkt'].to_numpy())
+    minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
+    resolution = 7
+    
 
-    intervals = 10
     # NOTE When you want another vectorization strategy just uncomment it
     vector_strategies: list[vectorization_interface.Vectorization_interface] = [
-        time_uniform_resampling.Time_uniform_resampling(intervals),
-        # length_resampling.Length_resampling(intervals),
-        # zero_padding.Zero_padding(),
-        # final_value_padding.Final_value_padding(),
-        # h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
+        time_uniform_resampling.Time_uniform_resampling(args.intervals),
+        length_resampling.Length_resampling(args.intervals),
+        zero_padding.Zero_padding(),
+        final_value_padding.Final_value_padding(),
+        
+        # Does not work currently.
+        h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
     ]
     
-    for i in vector_strategies:
-        vectorized = i.vectorize(df[:1000])
-        training_df, test_df, scaler = prepare_data(vectorized)
-        kmeans_model, test_predictions, training_predictions = k_means_on_resampled(training_df,test_df, scaler, 3, 10)
-        print("test:")
-        get_silhoutte_width_score(test_predictions)
-        print("training:")
-        get_silhoutte_width_score(training_predictions)
-    
-    # NOTE: OVERVEJ AT LAV PCA FOR EN MENINGSFULD PLOT - DET NEDENSTÅEDNE BRUGER KUN TO FEATURES UD AF FX 30 (HVIS LENGTH=10).
-    # plot_result_of_clustering(test_predictions, kmeans_model) 
-    
-    # LENGTH UNIFORM RESAMPLED
-    
-    # ZERO PADDING
-    
-    # FINAL VALUE PADDING
-    
-    # H3 GRID VECTOR
+    for strategy in vector_strategies:
+        vectorized_data = strategy.vectorize(df[:args.rows])
+        training_df, test_df, scaler = prepare_data(vectorized_data)
+        trained_kmeans_model = k_means(training_df, scaler, args.maxIterations, args.maxK)
+        results = k_means_inference(test_df, trained_kmeans_model)
+        print(f"{strategy.__class__} achieved silhoutte score on test data: {results}")
 
-def k_means_on_padded():
+
+def k_means_inference(test_df, trained_pipeline_model) -> float:
     """
-    FOR ZERO AND FINAL VALUE PADDING
+    Given alrady calculated centroids (trained_pipeline_model), returns the silhoutte score based on test data.
     """
+    
+    # scaled_model = trained_pipeline_model.stages.fit(test_df)
+    test_predictions = trained_pipeline_model.transform(test_df) # .cache()
+    evaluator= ClusteringEvaluator(featuresCol="scaled_features", predictionCol="cluster")
+    silhouette = evaluator.evaluate(test_predictions)
+
+    return silhouette    
+
+def bisecting_kmeans():
     ...
 
-def k_means_on_resampled(training_df, test_df, scaler, k, maxIterations) -> function:
+def k_means(training_df, scaler, maxIterations, max_k):
     """
-    FOR TIME AND LENGTH RESAMPLING
-    WOR IN PROGRESS - NEEDS TO FINDOPTIMAL K AUTOMATICALLY
+    Tunes hyperparameters, trains based on given training data and returns calculated centroid positions in the full PipelineModel instance.
     """
-    # configure the k-means model
-    # experiment with several k-values, pick one with best silhoutte score!!!!!!!!!!!!
-    # what seed to use?
-    kmeans = KMeans().setK(k).setSeed(2).setMaxIter(maxIterations).setFeaturesCol("scaled_features").setPredictionCol("cluster")
     
-    # Pipeline
-    pipeline = Pipeline(stages=[
-        scaler,
-        kmeans
-    ])
-    
-    # Train pipeline
-    pipeline_model = pipeline.fit(training_df)
-    
-    # apply on test data
-    training_predictions= pipeline_model.transform(training_df)
-    test_predictions = pipeline_model.transform(test_df)
-    
-    test_predictions.select("features","scaled_features").show(n=10, truncate=50)
+    scaled_model = scaler.fit(training_df)
+    scaled_training_model = scaled_model.transform(training_df) # .cache()
 
-    # Shows the result; extract the kmeans model from the pipeline beforehand. 
-    kmeans_model = pipeline_model.stages[-1]
-    centers = kmeans_model.clusterCenters()
+    if isinstance(scaler, Normalizer): # for sparse vectors
+        measure = "cosine"
+    elif isinstance(scaler, StandardScaler): # for dense vectors
+        measure = "squaredEuclidean"
+    else:
+        raise TypeError()
+            
+    evaluator = ClusteringEvaluator(
+        featuresCol="scaled_features",
+        predictionCol="cluster",
+        metricName="silhouette",
+        distanceMeasure=measure
+        )   
+    
+    
+    is_sparse = isinstance(scaler, Normalizer)
+    kmeans_metric = "cosine" if is_sparse else "euclidean"
+    
+    silhoutte_scores = {}
+    SSE_scores = {}
+    trained_models = {}
+    # Initialize k-means with optimal value of k based on training cost (SSE) and Silhoutte Score
+    
+    for k in range(2,max_k+1):
+        kmeans = KMeans(distanceMeasure=kmeans_metric) \
+            .setK(k) \
+            .setSeed(None) \
+            .setMaxIter(maxIterations) \
+            .setFeaturesCol("scaled_features") \
+            .setPredictionCol("cluster") \
+            .setInitMode("k-means||") \
+            .setInitSteps(2)
+            
+        model = kmeans.fit(scaled_training_model)
+        predictions = model.transform(scaled_training_model)
+        
+        # apply on training data
+        silhoutte_scores[k] = evaluator.evaluate(predictions)
+        SSE_scores[k] = model.summary.trainingCost
+        trained_models[k] = model
+        
+    k = max(silhoutte_scores,key=silhoutte_scores.get)
+    kmeans_final = trained_models[k]
+        
+    print("The cost of each possible k (Elbow Method):")
+    print(SSE_scores)
+    print("The Silhoutte Score of each possible k:")
+    print(silhoutte_scores)
+    print(f"Optimal k must be: {k}")
+    
     print("Cluster Centers: ")
-    for center in centers:
+    for center in kmeans_final.clusterCenters():
         print(center)
         
-    return kmeans_model, test_predictions, training_predictions
+    final_pipeline_model = PipelineModel(stages=[scaled_model, kmeans_final])
+        
+    return final_pipeline_model
         
 def prepare_data(vectorized_data):
     """
     Recieves our vectorized data, and:
     1. transforms it into ml spark vectors and dataframe
     2. splits it into training and test sets, NOTE: THIS IS NOT STRICTLY NECESSARY.
-    3. prepares a z-score standardization object.
+    3. prepares a z-score standardization or an l2-normalized object.
     """
     
-    #make applicable for ml spark lib
-    rows = [(name, Vectors.dense([value for value in trip]))
-        for name, trip in vectorized_data]
-    df = spark.createDataFrame(rows, ["name", "features"])
+    rows = [(name, _make_spark_vec(trip)) for name, trip in vectorized_data]
     
-    df.show(n=10) # show data before standardization
+    num_partitions = spark.sparkContext.defaultParallelism * 2 # 2x available cpu cores
     
-    #Splitting into training and test data (NOT STRICTLY NECESSARY)
+    df = spark.createDataFrame(rows, ["name", "features"]).repartition(num_partitions)
+    
+    sample_vec = df.select("features").na.drop().first()[0]
+    
+    #Splitting into training and test data
     training_df, test_df = df.randomSplit(
     [0.8, 0.2],
     seed=42
     )
     
-    scaler = StandardScaler(
-    inputCol="features",
-    outputCol="scaled_features",
-    withStd=True,
-    withMean=True)
+    training_df.cache()
+    
+    if isinstance(sample_vec, DenseVector):
+        scaler = StandardScaler(
+        inputCol="features",
+        outputCol="scaled_features",
+        withStd=True,
+        withMean=True)
+    else:
+        scaler = Normalizer(
+            inputCol="features",
+            outputCol="scaled_features",
+            p=2.0,
+        )
     
     return training_df, test_df, scaler
+
+def _make_spark_vec(trip):
+    if issparse(trip):
+        coo = trip.tocoo()
+        return Vectors.sparse(trip.shape[-1], coo.col, coo.data)
+    return Vectors.dense(trip)
 
 def get_silhoutte_width_score(predictionss) -> None:
     # Evaluate clustering by computing Silhouette score
@@ -164,6 +235,15 @@ def get_silhoutte_width_score(predictionss) -> None:
     silhouette = evaluator.evaluate(predictionss)
     print("Silhouette with squared euclidean distance = " + str(silhouette))
 
+
+
+
+
+
+
+
+
+##### UNUSED ######
 def plot_result_of_clustering(test_predictions, kmeans_model) -> None:
     """
     WORK IN PROGRESS - NOT USEFUL ATM, AS THE DATA IS MULTIDIMENSIONAL AND THE PLOT IS 2D :(

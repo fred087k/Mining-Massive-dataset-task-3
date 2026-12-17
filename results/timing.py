@@ -21,21 +21,27 @@ INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
 
 
 """
-NOTE How to use:
+This timing tool helps time each phase of our setup. 
+It returns the average seconds of #runs for each phase. 
 
-`python timing.py` will print the messagesto your terminal with default arguments.
+HOW TO USE:
+
+`python timing.py` will print the messages to your terminal with the default arguments.
 
 For better overview, redirect the stream to a new textfile.
 - `python timing.py > out.txt`
 
 It is possible to change the size of the data from the command line. 
 Example:
-- `python timing.py --rows 5 --intervals 8 > out.txt`
+- `python timing.py --rows 5 --intervals 8 --runs 10 > out.txt`
 
-* "rows" denotes the amount of rows from nari_dynamic.csv
-* "intervals" denotes the dynamic parameter of the length and time resmpling vectorizations. 
+CLI arguments:
+"--rows" denotes the amount of rows from nari_dynamic.csv
+"--intervals" denotes the dynamic parameter of the length and time resmpling vectorizations. 
+"--runs" denotes how many timing experiments each phase should be based on.
 
-TODO: MAKE THE RESULTS AN AVERAGE OF MULTIPLE RUNS!
+Rows and intervals allows us to experiment with various scaling properties og the vectorization and clustering.
+- TODO: For Patrick -- should we implement the dynamic argument based size for data cleaning and trip building?
 
 """
 
@@ -43,18 +49,22 @@ TODO: MAKE THE RESULTS AN AVERAGE OF MULTIPLE RUNS!
 parser = argparse.ArgumentParser()
 parser.add_argument("--rows", type=int, default=4)
 parser.add_argument("--intervals", type=int, default=10)
+parser.add_argument("--runs", type=int, default=5)
 args = parser.parse_args()
 
+
+### det her skal måske være baseret på en spark session?
 def main():
     print("\n-- Welcome to the timing setup -- \n")
-    print("* First, some system info:")
     system_info()
-    time_trip_building()
-    df = pd.read_csv(INPUT, delimiter=',') # NOTE: Consider how much of the dataset we want to time.
-    df = df[:args.rows] # EXPERIMENT WITH SIZE! 
-    time_vectorization(df, args.intervals) # EXPERIMENT WITH INTERVAL AMOUNT!
+    # time_data_cleaning() # FULL DATASET
+    # time_trip_building(args.runs) # FULL DATASET.
+    df = pd.read_csv(INPUT, delimiter=',')
+    df = df[:args.rows] # EXPERIMENT WITH SIZE OF DATASET. 
+    time_vectorization(df, args.intervals, args.runs) # EXPERIMENT WITH INTERVAL AMOUNT.
     
 def system_info() -> None:
+    print("\n-- System info --")
     print("You are:", getpass.getuser())
     print("OS:", platform.system(), platform.release())
     print("Physical cores:", psutil.cpu_count(logical=False))
@@ -65,25 +75,33 @@ def system_info() -> None:
     print(f"RAM total: {mem.total / gb:.2f} GB")
     print(f"RAM available: {mem.available / gb:.2f} GB")
     print(f"RAM used: {mem.used / gb:.2f} GB ({mem.percent}%)")
-    print("\n *Maybe insert info from your graphic card here?* \n")
+    print("\n *Maybe insert info from your graphic card here.* \n")
     
-def time_trip_building() -> None:
-    print("\n -- Data Cleaning -- \n")
+# TODO -  TIL PATRICK: SKAL VI GØRE SÅLEDES DIN CLEANER OG BUILDER OGSÅ VIRKER PÅ ET VARIABLET ANTAL RÆKKER?
+def time_data_cleaning() -> None:
+    print("\n -- Data Cleaning --")
     start = time.perf_counter()
     clean_data.main()
     end = time.perf_counter()
     elapsed = end - start
-    print(f'-- Time taken CLEANING DATA: {elapsed:.6f} seconds --')
-    print("\n -- Trip Building -- \n")
-    start = time.perf_counter()
-    build_trips.main()
-    end = time.perf_counter()
-    elapsed = end - start
-    print(f'-- Time taken BUILDING TRIPS: {elapsed:.6f} seconds --')
+    print(f'\n== Time taken cleaning data: {elapsed:.6f} seconds')
     
-def time_vectorization(df, intervals) -> None:
-    print("\n -- VECTORIZAION -- \n")
+def time_trip_building(runs) -> None:
+    print("\n -- Trip Building --")
+    results = []
+    for run in range(runs+1):
+        start = time.perf_counter()
+        build_trips.main()
+        end = time.perf_counter()
+        elapsed = end - start
+        results.append(elapsed)
+    average = sum(results) / len(results)
+    print(f'\n== Average time taken bulding *ALL* trajetories (based on {runs} runs): {average:.6f} seconds')
+    
+def time_vectorization(df, intervals, runs) -> None:
+    print("\n -- Vectorization --")
 
+    # Arguments for the H3 vector.
     geoms = shapely.from_wkt(df['wkt'].to_numpy())
     minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
     resolution = 7
@@ -97,11 +115,15 @@ def time_vectorization(df, intervals) -> None:
     ]
 
     for strategies in vector_strategies:
-        start = time.perf_counter()
-        vectorized = strategies.vectorize(df)
-        end = time.perf_counter()
-        elapsed = end - start
-        print(f'* Time taken {type(strategies).__name__}: {elapsed:.6f} seconds for {df.shape[0]} rows and {df.shape[1]} columns')
+        results = []
+        for _ in range(runs+1):
+            start = time.perf_counter()
+            vectorized = strategies.vectorize(df)
+            end = time.perf_counter()
+            elapsed = end - start
+            results.append(elapsed)
+        average = sum(results) / len(results)
+        print(f'== Average time taken {type(strategies).__name__}: {average:.6f} seconds for {df.shape[0]} rows based on {runs} runs.')
         if isinstance(strategies, (zero_padding.Zero_padding, final_value_padding.Final_value_padding)):
             print(f"Largest point count from this {type(strategies).__name__}: "+ str(len(vectorized[0][1]) // 3))
         elif isinstance(strategies, (time_uniform_resampling.Time_uniform_resampling, length_resampling.Length_resampling)):
