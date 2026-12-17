@@ -1,19 +1,18 @@
 
 def main():
+    # 1 - BUILD AND CLEAN
     
-    # PIPELINE FOR SPEARMAN
+    # 2 - VECTORIZE
     
-    # reference
-    
-    # vector distance
-    
-    # compute spearman
-    
-    # PIPELINE FOR RECONSTRUCTION ERROR
-    
-    # length resample
-    
-    # time resample
+    # 3 - RESULTS
+    # 3.1 PIPELINE FOR SPEARMAN
+    # 3.1.1 reference
+    # 3.1.2 vector distance
+    # 3.1.3 compute spearman
+    # 3.2 PIPELINE FOR RECONSTRUCTION ERROR
+    # 3.2.1 length resample
+    # 3.2.2 time resample
+    return
     
 if __name__ == "__main__":
     main()
