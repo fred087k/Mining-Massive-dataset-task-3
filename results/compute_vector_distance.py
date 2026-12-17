@@ -11,7 +11,7 @@ def cosine_similarity(vector1 : list[float], vector2 : list[float]) -> float:
     v1 = np.asarray(vector1, dtype=np.float64)
     v2 = np.asarray(vector2, dtype=np.float64)
     dot = np.dot(v1, v2)
-    norms = np.linealg.norm(v1) * np.linalg.norm(v2)
+    norms = np.linalg.norm(v1) * np.linalg.norm(v2)
     
     if norms == 0:
         raise ValueError("Cosine is undefined for zero vector")
