@@ -32,7 +32,7 @@ EVALUATIN AND REFERENCES
 - **[X] Patrick** results/compute_reference_distance.py
 - **[X] Patrick** results/compute_spearman.py
 - **[X] Patrick** results/reconstruction_error.py (Fréchet between n-point polyline and original trip)
-- **[ ] Patrick** results/padding_distortion.py (distance between pairs of similar length and not similar length)
+- **[X] Patrick** results/padding_distortion.py (distance between pairs of similar length and not similar length)
 - **[ ] Patrick** results/ARI_NMI.py
 - **[ ] Lasse** src/clustering.py
     regular k-means
