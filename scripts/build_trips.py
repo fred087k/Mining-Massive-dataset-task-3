@@ -73,7 +73,7 @@ def build_linestrings(df: pd.DataFrame) -> pd.DataFrame:
     
     return trips[["trip_id", "sourcemmsi", "trip_no", "n_points", "t_start", "t_end", "duration", "length_meters", "wkt"]]
 
-def main():
+def build_trips():
     print(f"Reading {INPUT} ...")
     df = pd.read_csv(INPUT, usecols=list(COLUMNS), dtype=COLUMNS)
     df = df.sort_values(["sourcemmsi", "t"], kind="stable")
@@ -97,6 +97,3 @@ def main():
     trips.to_csv(OUTPUT, index=False)
     print(f"Wrote {len(trips):,} trips from {trips['sourcemmsi'].nunique():,} vessels "
           f"({trips['n_points'].sum():,} points) to {OUTPUT}")
-    
-if __name__ == "__main__":
-    main()
