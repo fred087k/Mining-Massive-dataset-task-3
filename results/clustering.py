@@ -94,22 +94,23 @@ def main():
     vector_strategies: list[vectorization_interface.Vectorization_interface] = [
         # time_uniform_resampling.Time_uniform_resampling(args.intervals),
         # length_resampling.Length_resampling(args.intervals),
-        # zero_padding.Zero_padding(),
+        zero_padding.Zero_padding(),
         # final_value_padding.Final_value_padding(),
         
         # Does not work currently.
-        h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
+        # h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
     ]
     
     for strategy in vector_strategies:
         vectorized_data = strategy.vectorize(df[:args.rows])
-        training_df, test_df, scaler = prepare_data(vectorized_data)
-        trained_kmeans_model = k_means(training_df, scaler, args.maxIterations, args.maxK)
-        results = k_means_inference(test_df, trained_kmeans_model)
+        is_grid = isinstance(strategy, h3_grid_vector.H3_grid_vector)
+        training_df, test_df, scaler = prepare_data(vectorized_data, isinstance(strategy, zero_padding.Zero_padding))
+        trained_kmeans_model = k_means(training_df, scaler, args.maxIterations, args.maxK, is_grid=is_grid)
+        results = k_means_inference(test_df, trained_kmeans_model, is_grid=is_grid)
         print(f"{strategy.__class__.__name__} achieved silhoutte score on test data: {results}")
 
 
-def k_means_inference(test_df, trained_pipeline_model) -> float:
+def k_means_inference(test_df, trained_pipeline_model, is_grid = False) -> float:
     """
     Given alrady calculated centroids (trained_pipeline_model), returns the silhoutte score based on test data.
     """
@@ -118,7 +119,7 @@ def k_means_inference(test_df, trained_pipeline_model) -> float:
     for i, stage in enumerate(trained_pipeline_model.stages):
         print(i, type(stage), stage)
         
-    kmeans_metric = "cosine" if is_sparse else "squaredEuclidean"
+    kmeans_metric = "cosine" if is_sparse and is_grid else "squaredEuclidean"
     
     test_predictions = trained_pipeline_model.transform(test_df) # .cache()
     evaluator= ClusteringEvaluator(featuresCol="scaled_features", predictionCol="cluster", distanceMeasure=kmeans_metric)
@@ -129,7 +130,7 @@ def k_means_inference(test_df, trained_pipeline_model) -> float:
 def bisecting_kmeans():
     ...
 
-def k_means(training_df, scaler, maxIterations, max_k):
+def k_means(training_df, scaler, maxIterations, max_k, is_grid = False):
     """
     Tunes hyperparameters, trains based on given training data and returns calculated centroid positions in the full PipelineModel instance.
     """
@@ -137,21 +138,19 @@ def k_means(training_df, scaler, maxIterations, max_k):
     is_sparse = isinstance(scaler, Normalizer)
 
     if is_sparse:                                                    # If Transformer, no .fit needed
-        measure = "cosine"
         scaled_training_model = scaler.transform(training_df)
     else:                                                            # If Estimator, .fit() is needed
         scaled_model = scaler.fit(training_df)
         scaled_training_model = scaled_model.transform(training_df) # .cache()
-        measure = "squaredEuclidean"
             
     evaluator = ClusteringEvaluator(
         featuresCol="scaled_features",
         predictionCol="cluster",
         metricName="silhouette",
-        distanceMeasure=measure
+        distanceMeasure= "cosine" if is_grid else "squaredEuclidean" # Everybody except h3 vectorization should use Euclidean
         )   
     
-    kmeans_metric = "cosine" if is_sparse else "euclidean"
+    dis_metric = "cosine" if is_grid else "euclidean" # Everybody except h3 vectorization should use Euclidean
     
     silhoutte_scores = {}
     SSE_scores = {}
@@ -159,7 +158,7 @@ def k_means(training_df, scaler, maxIterations, max_k):
     # Initialize k-means with optimal value of k based on training cost (SSE) and Silhoutte Score
     
     for k in range(2,max_k+1):
-        kmeans = KMeans(distanceMeasure=kmeans_metric) \
+        kmeans = KMeans(distanceMeasure=dis_metric) \
             .setK(k) \
             .setSeed(1) \
             .setMaxIter(maxIterations) \
@@ -193,7 +192,7 @@ def k_means(training_df, scaler, maxIterations, max_k):
         
     return final_pipeline_model
         
-def prepare_data(vectorized_data):
+def prepare_data(vectorized_data, is_zero_pad):
     """
     Recieves our vectorized data, and:
     1. transforms it into ml spark vectors and dataframe
@@ -213,7 +212,7 @@ def prepare_data(vectorized_data):
     # print(sample_vec)
     print(f"DENSE VECTOR: {isinstance(sample_vec, DenseVector)}")
     
-    if isinstance(sample_vec, DenseVector):
+    if isinstance(sample_vec, DenseVector) and not is_zero_pad:
         scaler = StandardScaler(
         inputCol="features",
         outputCol="scaled_features",
