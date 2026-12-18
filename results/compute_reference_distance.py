@@ -3,10 +3,6 @@ import traj_dist_rs as tdr
 
 def as_trajectory(t) -> np.ndarray:
     a = np.ascontiguousarray(t, dtype=np.float64)
-    
-    if a.ndim != 2 or a.shape[1] != len(a) == 0:
-        raise ValueError("A trajectory must be a non-empty array of shape (n, 2)")
-    
     return a
 
 def dtw_distance(traj_1, traj_2) -> float:
