@@ -11,11 +11,10 @@ N_PAIRS = 100000
 SEED = 42
 
 def sample_pairs(trips_ids: np.ndarray, n_pairs: int, seed: int) -> pd.DataFrame:
-    n = len(trip_ids)
-    max_pairs = n * (n - 1) // 2
+    n = len(trips_ids)
     
     rng = np.random.default_rng(seed)
-    pairs = np.empty((0, 2), dtype=np.float64)
+    pairs = np.empty((0, 2), dtype=np.int64)
     while len(pairs) < n_pairs:
         first, second = rng.integers(0, n, size=(2, n_pairs))
         first, second = first[first != second], second[first != second]
@@ -25,7 +24,7 @@ def sample_pairs(trips_ids: np.ndarray, n_pairs: int, seed: int) -> pd.DataFrame
     
     pairs = pairs[np.sort(rng.choice(len(pairs), size=n_pairs, replace=False))]
     return pd.DataFrame({
-        "pair_id": np.arrange(n_pairs)
+        "pair_id": np.arange(n_pairs)
         "trip_a": trip_ids[pairs[:, 0]],
         "trip_b": trip_ids[pairs[:, 1]],
     })

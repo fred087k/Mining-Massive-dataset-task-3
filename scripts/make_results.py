@@ -8,7 +8,7 @@ def main():
     # 2 - VECTORIZE
     
     # 3 - RESULTS
-    # 3.1 generate pairs
+    # load pairs
     # 3.2 PIPELINE FOR SPEARMAN
     # 3.2.1 compute reference distances
     # 3.2.2 compute vector distances
