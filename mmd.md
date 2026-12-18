@@ -8,7 +8,6 @@ SEMI FOLDER STRUCTURE
 DATA PREPARATION AND TRIP BUILDING
 - **[X] Patrick** Clean the data as discussed (Spark?) scripts/clean_data.py
 - **[X] Patrick** Build trips based on discription scripts/build_trips.py
-- **[ ] Patrick** plot trips on qgis and do visual inspection
 
 VECTORIZATION METHODS
 - **[X]** **Frederik** We need one shared interface:
@@ -22,10 +21,10 @@ All these implementing the same interface:
 - **[X] Frederik** src/h3_grid_vector.py
 
 CONTROLLED VARIANTS
-- Build semi-synthetic trips as discussed scripts/build_semi-synthetic_data.py
+- **[ ] Patrick**Build semi-synthetic trips as discussed scripts/build_semi-synthetic_data.py
 
 EVALUATIN AND REFERENCES
-- **[ ] Patrick** resample trips to generate pairs (save pairings (trip_id))
+- **[X] Patrick** resample trips to generate pairs (save pairings (trip_id))
 - **[X] Frederik** results/compute_vector_distance.py (Euclidean/Cosine)
 - **[X] Patrick** results/compute_reference_distance.py
 - **[X] Patrick** results/compute_spearman.py
