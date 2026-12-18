@@ -81,7 +81,7 @@ def system_info() -> None:
 def time_data_cleaning() -> None:
     print("\n -- Data Cleaning --")
     start = time.perf_counter()
-    clean_data.main()
+    clean_data.main() # Virker ikke mere / hedder clean_data()
     end = time.perf_counter()
     elapsed = end - start
     print(f'\n== Time taken cleaning data: {elapsed:.6f} seconds')
@@ -91,7 +91,7 @@ def time_trip_building(runs) -> None:
     results = []
     for run in range(runs+1):
         start = time.perf_counter()
-        build_trips.main()
+        build_trips.main() # virker ikke mere / hedder build_trips() nu
         end = time.perf_counter()
         elapsed = end - start
         results.append(elapsed)
