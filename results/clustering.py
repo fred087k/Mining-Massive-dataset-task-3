@@ -92,13 +92,11 @@ def main():
 
     # NOTE When you want another vectorization strategy just uncomment it
     vector_strategies: list[vectorization_interface.Vectorization_interface] = [
-        # time_uniform_resampling.Time_uniform_resampling(args.intervals),
-        # length_resampling.Length_resampling(args.intervals),
+        time_uniform_resampling.Time_uniform_resampling(args.intervals),
+        length_resampling.Length_resampling(args.intervals),
         zero_padding.Zero_padding(),
-        # final_value_padding.Final_value_padding(),
-        
-        # Does not work currently.
-        # h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
+        final_value_padding.Final_value_padding(),
+        h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
     ]
     
     for strategy in vector_strategies:
