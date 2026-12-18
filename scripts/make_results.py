@@ -235,6 +235,10 @@ def main():
     last_value_distortion = padding_distortion.padding_distortion(pairs, padding_distortion.to_arrays(last_value_vectorized), trip_lengths)
     last_value_distortion.to_csv(PROJECT_DIR / "csv" / "padding_distortion_last_value.csv", index=False)
 
+    # 3.4 Clustering
+    
+    # 3.5 Timing
+    
     return
     
 if __name__ == "__main__":
