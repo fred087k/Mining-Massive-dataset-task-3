@@ -29,6 +29,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import shapely
 import argparse
+from scipy.sparse import issparse
 
 """
 Implements normal k-means clusterring.
@@ -43,6 +44,7 @@ CLI args:
 --intervals
 --maxK
 --maxIterations
+--numPartitions
 
 
 TODO: 
@@ -60,6 +62,7 @@ parser.add_argument("--rows", type=int, default=1000) # size of df
 parser.add_argument("--intervals", type=int, default=10) # length of vectors in the resampling methods
 parser.add_argument("--maxK", type=int, default=6) # for the k means alg
 parser.add_argument("--maxIterations", type=int, default=50) # for the k means alg
+parser.add_argument("--numPartitions", type=int, default=8) # for the pyspark distribution of work
 args = parser.parse_args()
 
 master = os.environ.get("SPARK_MASTER", "local[*]")
@@ -111,9 +114,14 @@ def k_means_inference(test_df, trained_pipeline_model) -> float:
     Given alrady calculated centroids (trained_pipeline_model), returns the silhoutte score based on test data.
     """
     
-    # scaled_model = trained_pipeline_model.stages.fit(test_df)
+    is_sparse = isinstance(trained_pipeline_model.stages[0], Normalizer)
+    for i, stage in enumerate(trained_pipeline_model.stages):
+        print(i, type(stage), stage)
+        
+    kmeans_metric = "cosine" if is_sparse else "squaredEuclidean"
+    
     test_predictions = trained_pipeline_model.transform(test_df) # .cache()
-    evaluator= ClusteringEvaluator(featuresCol="scaled_features", predictionCol="cluster")
+    evaluator= ClusteringEvaluator(featuresCol="scaled_features", predictionCol="cluster", distanceMeasure=kmeans_metric)
     silhouette = evaluator.evaluate(test_predictions)
 
     return silhouette    
@@ -126,16 +134,15 @@ def k_means(training_df, scaler, maxIterations, max_k):
     Tunes hyperparameters, trains based on given training data and returns calculated centroid positions in the full PipelineModel instance.
     """
     
+    is_sparse = isinstance(scaler, Normalizer)
 
-    if isinstance(scaler, Normalizer): # for sparse vectors
+    if is_sparse:                                                    # If Transformer, no .fit needed
         measure = "cosine"
         scaled_training_model = scaler.transform(training_df)
-    elif isinstance(scaler, StandardScaler): # for dense vectors
+    else:                                                            # If Estimator, .fit() is needed
         scaled_model = scaler.fit(training_df)
         scaled_training_model = scaled_model.transform(training_df) # .cache()
         measure = "squaredEuclidean"
-    else:
-        raise TypeError()
             
     evaluator = ClusteringEvaluator(
         featuresCol="scaled_features",
@@ -144,8 +151,6 @@ def k_means(training_df, scaler, maxIterations, max_k):
         distanceMeasure=measure
         )   
     
-    
-    is_sparse = isinstance(scaler, Normalizer)
     kmeans_metric = "cosine" if is_sparse else "euclidean"
     
     silhoutte_scores = {}
@@ -156,7 +161,7 @@ def k_means(training_df, scaler, maxIterations, max_k):
     for k in range(2,max_k+1):
         kmeans = KMeans(distanceMeasure=kmeans_metric) \
             .setK(k) \
-            .setSeed(None) \
+            .setSeed(1) \
             .setMaxIter(maxIterations) \
             .setFeaturesCol("scaled_features") \
             .setPredictionCol("cluster") \
@@ -198,19 +203,15 @@ def prepare_data(vectorized_data):
     
     rows = [(name, _make_spark_vec(trip)) for name, trip in vectorized_data]
     
-    num_partitions = spark.sparkContext.defaultParallelism * 2 # 2x available cpu cores
+    # num_partitions = spark.sparkContext.defaultParallelism * 2 # 2x available cpu cores
+    # num_partitions = 8
     
-    df = spark.createDataFrame(rows, ["name", "features"]).repartition(num_partitions)
+    df = spark.createDataFrame(rows, ["name", "features"]).repartition(args.numPartitions)
     
-    sample_vec = df.select("features").na.drop().first()[0]
+    sample_vec = df.select("features").na.drop().first()[0] ## NOTE: FIX HER FREDERIK
     
-    #Splitting into training and test data
-    training_df, test_df = df.randomSplit(
-    [0.8, 0.2],
-    seed=42
-    )
-    
-    training_df.cache()
+    # print(sample_vec)
+    print(f"DENSE VECTOR: {isinstance(sample_vec, DenseVector)}")
     
     if isinstance(sample_vec, DenseVector):
         scaler = StandardScaler(
@@ -225,23 +226,40 @@ def prepare_data(vectorized_data):
             p=2.0,
         )
     
+    #Splitting into training and test data
+    training_df, test_df = df.randomSplit(
+    [0.8, 0.2],
+    seed=42
+    )
+    
+    training_df.cache()
+        
     return training_df, test_df, scaler
 
 def _make_spark_vec(trip):
     if isinstance(trip, SparseVector):
         return trip
+    if isinstance(trip, list):
+        nonzero = [(i, v) for i, v in enumerate(trip) if v != 0]
+        if len(nonzero) < len(trip) / 2:
+            return Vectors.sparse(
+                len(trip),
+                [i for i, _ in nonzero],
+                [v for _, v in nonzero])
     return Vectors.dense(trip)
 
-def get_silhoutte_width_score(predictionss) -> None:
-    # Evaluate clustering by computing Silhouette score
-    evaluator = ClusteringEvaluator(
-        featuresCol="scaled_features",
-        predictionCol="cluster",
-        metricName="silhouette"
-        )   
+
+
+# def get_silhoutte_width_score(predictionss) -> None:
+#     # Evaluate clustering by computing Silhouette score
+#     evaluator = ClusteringEvaluator(
+#         featuresCol="scaled_features",
+#         predictionCol="cluster",
+#         metricName="silhouette"
+#         )   
     
-    silhouette = evaluator.evaluate(predictionss)
-    print("Silhouette with squared euclidean distance = " + str(silhouette))
+#     silhouette = evaluator.evaluate(predictionss)
+#     print("Silhouette with squared euclidean distance = " + str(silhouette))
 
 
 
