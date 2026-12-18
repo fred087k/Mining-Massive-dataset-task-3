@@ -34,13 +34,14 @@ EVALUATIN AND REFERENCES
 - **[X] Patrick** results/padding_distortion.py (distance between pairs of similar length and not similar length)
 - **[ ] Patrick** results/ARI_NMI.py
 - **[ ] Lasse** src/clustering.py
-    regular k-means
-    cosine kmeans
-    bisecting kmeans
+    regular k-means DONE
+    cosine kmeans DONE
+    bisecting kmeans TODO???
 
 - **[x] Lasse** results/silhouettes.py
 - **[ ] Lasse** Time each stage: trip building, vectorization, clustering, evaluation
     results/timing_"METHOD".py (opdeles per metode)
+    MANGLER KUN EVALUATION(?)
 
 TUNING
 - **[x] Lasse** Before running final experiments, we commit to a tuning based an a training sample.

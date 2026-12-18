@@ -25,7 +25,7 @@ class Length_resampling():
             coords = np.asarray(shp.from_wkt(row['wkt']).coords)            
             original_positions = coords[:, :2] #(x,y) matrix
                         
-            distances = haversine_vector(original_positions[:-1], original_positions[1:], unit='m')
+            distances = haversine_vector(original_positions[1:],original_positions[:-1], unit='m')
             
             cumulative_distance = np.insert(np.cumsum(distances), 0, 0)
             full_cumulative_dist = cumulative_distance[-1]

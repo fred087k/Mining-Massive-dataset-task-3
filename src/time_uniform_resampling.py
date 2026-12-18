@@ -28,9 +28,9 @@ class Time_uniform_resampling():
        for (_,row) in df.iterrows():
             features = []
             coords = np.asarray(shp.from_wkt(row['wkt']).coords)
-            original_times = coords[:, 2]
+            original_times = coords[:, 2] - coords[0][2]
             start_time = 0
-            end_time = coords[-1][2] - coords[0][2] # relative timing: end_time - start_stime.
+            end_time = original_times[-1] # relative timing: end_time - start_stime.
             
             # evenly distributes into k sequences
             new_times = np.linspace(
