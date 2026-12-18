@@ -1,4 +1,13 @@
 ## Allows us to access files from another folder.
+import os, sys
+proj_dir = os.path.join(sys.prefix, "Library", "share", "proj")   # Windows conda
+if not os.path.exists(proj_dir):
+    proj_dir = os.path.join(sys.prefix, "share", "proj")          # Linux/macOS
+
+if os.path.exists(proj_dir):
+    os.environ["PROJ_DATA"] = proj_dir
+    os.environ["PROJ_LIB"] = proj_dir
+
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -54,12 +63,12 @@ parser.add_argument("--maxK", type=int, default=6) # for the k means alg
 parser.add_argument("--maxIterations", type=int, default=50) # for the k means alg
 args = parser.parse_args()
 
-
+master = os.environ.get("SPARK_MASTER", "local[*]")
 # Needs enough ressources, otherwise will crash
 spark = (
     SparkSession.builder
     .appName("Clustering")
-    .master("local[*]")
+    .master(master)
     .config("spark.driver.memory", "12g")
     .config("spark.driver.maxResultSize", "4g")
     .getOrCreate()
@@ -81,10 +90,10 @@ def main():
 
     # NOTE When you want another vectorization strategy just uncomment it
     vector_strategies: list[vectorization_interface.Vectorization_interface] = [
-        time_uniform_resampling.Time_uniform_resampling(args.intervals),
-        length_resampling.Length_resampling(args.intervals),
-        zero_padding.Zero_padding(),
-        final_value_padding.Final_value_padding(),
+        # time_uniform_resampling.Time_uniform_resampling(args.intervals),
+        # length_resampling.Length_resampling(args.intervals),
+        # zero_padding.Zero_padding(),
+        # final_value_padding.Final_value_padding(),
         
         # Does not work currently.
         h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
