@@ -20,20 +20,31 @@ def main():
     pairs_path = generate_trip_pairs.generate_pairs(input_path=trips_path)
     
     # 2 - VECTORIZE
+    # 2.0 Load trips
+    trips = pd.read_csv(trips_path, usecols=["trip_id", "wkt"])
+
+    interval = 10 #NOTE maybe not fixed amount
     # 2.1 vector time-resample
-    time_vectorized = None
+    time_uniform_inst = time_uniform_resampling.Time_uniform_resampling(interval)
+    time_vectorized = time_uniform_inst.vectorize(trips)
     # 2.2 vector length-resample
-    length_vectorized = None
+    length_inst = length_resampling.Length_resampling(interval)
+    length_vectorized = length_inst.vectorize(trips)
     # 2.3 vector zero-padding
-    zero_vectorized = None
+    zero_inst = zero_padding.Zero_padding()
+    zero_vectorized = zero_inst.vectorize(trips)
     # 2.4 vector last-value-padding
-    last_value_vectorized = None
-    # 2.5 vector 3
-    h3_vectorized = None
+    last_valv_inst = final_value_padding.Final_value_padding()
+    last_value_vectorized = last_valv_inst.vectorize(trips)
+    # 2.5 vector H3
+    geoms = shapely.from_wkt(df['wkt'].to_numpy())
+    minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
+    resolution = 7
+    h3_inst = h3_grid_vector.H3_grid_vector(resolution=resolution, minLng=minLng, minLat=minLat, maxLng=maxLng, maxLat=maxLat)
+    h3_vectorized = h3_inst.vectorize(trips)
     
     # 3 - RESULTS
     # 3.1 load pairs
-    trips = pd.read_csv(trips_path, usecols=["trip_id", "wkt"])
     pairs = pd.read_csv(pairs_path)
         
     # 3.2 PIPELINE FOR SPEARMAN
