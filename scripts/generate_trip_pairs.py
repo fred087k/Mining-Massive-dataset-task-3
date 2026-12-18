@@ -24,13 +24,15 @@ def sample_pairs(trips_ids: np.ndarray, n_pairs: int, seed: int) -> pd.DataFrame
     
     pairs = pairs[np.sort(rng.choice(len(pairs), size=n_pairs, replace=False))]
     return pd.DataFrame({
-        "pair_id": np.arange(n_pairs)
-        "trip_a": trip_ids[pairs[:, 0]],
-        "trip_b": trip_ids[pairs[:, 1]],
+        "pair_id": np.arange(n_pairs),
+        "trip_a": trips_ids[pairs[:, 0]],
+        "trip_b": trips_ids[pairs[:, 1]],
     })
     
-def generate_pairs():
-    trips_ids = np.sort(pd.read_csv(INPUT, usecols=["trip_id"])["trip_id"].astype(str).unique())
+def generate_pairs(input_path: Path = INPUT, output_path: Path = OUTPUT) -> Path:
+    trips_ids = np.sort(pd.read_csv(input_path, usecols=["trip_id"])["trip_id"].astype(str).unique())
     
     pairs = sample_pairs(trips_ids, N_PAIRS, SEED)
-    pairs.to_csv(OUTPUT, index=False)
+    pairs.to_csv(output_path, index=False)
+    
+    return output_path

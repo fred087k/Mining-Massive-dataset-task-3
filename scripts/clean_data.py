@@ -106,9 +106,9 @@ def remove_non_moving(df:pd.DataFrame) -> pd.DataFrame:
     
     return df[df["sourcemmsi"].isin(moving_mmsi)]
          
-def clean_data():
+def clean_data(input_path: Path = INPUT, output_path: Path = OUTPUT) -> Path:
     print(f"Reading {INPUT} ...")
-    df = pd.read_csv(INPUT, header=0, names=list(COLUMNS), dtype=COLUMNS)
+    df = pd.read_csv(input_path, header=0, names=list(COLUMNS), dtype=COLUMNS)
     
     n0 = len(df)
     
@@ -140,8 +140,10 @@ def clean_data():
     df = remove_non_moving(df)
     log("Remove non-moving vessels", n5, n6 := len(df))
     
-    df.to_csv(OUTPUT, index=False)
+    df.to_csv(output_path, index=False)
     print(f"{'Total':<32} {n0:>12,} -> {n6:>12,} "
           f"({n6 / n0 * 100 if n0 else 0:.2f}% kept, {df['sourcemmsi'].nunique():,} vessels)")
     
-    print(f"Wrote {OUTPUT}")
+    print(f"Wrote {output_path}")
+    
+    return output_path
