@@ -114,8 +114,8 @@ def k_means_inference(test_df, trained_pipeline_model, is_grid = False) -> float
     """
     
     is_sparse = isinstance(trained_pipeline_model.stages[0], Normalizer)
-    for i, stage in enumerate(trained_pipeline_model.stages):
-        print(i, type(stage), stage)
+    # for i, stage in enumerate(trained_pipeline_model.stages):
+    #     print(i, type(stage), stage)
         
     kmeans_metric = "cosine" if is_sparse and is_grid else "squaredEuclidean"
     
@@ -182,9 +182,9 @@ def k_means(training_df, scaler, maxIterations, max_k, is_grid = False):
     print(silhoutte_scores)
     print(f"Optimal k must be: {k}")
     
-    print("Cluster Centers: ")
-    for center in kmeans_final.clusterCenters():
-        print(center)
+    # print("Cluster Centers: ")
+    # for center in kmeans_final.clusterCenters():
+    #     print(center)
         
     final_pipeline_model = PipelineModel(stages=[scaler if is_sparse else scaled_model, kmeans_final])
         
@@ -208,7 +208,7 @@ def prepare_data(vectorized_data, is_zero_pad):
     sample_vec = df.select("features").na.drop().first()[0] ## NOTE: FIX HER FREDERIK
     
     # print(sample_vec)
-    print(f"DENSE VECTOR: {isinstance(sample_vec, DenseVector)}")
+    # print(f"DENSE VECTOR: {isinstance(sample_vec, DenseVector)}")
     
     if isinstance(sample_vec, DenseVector) and not is_zero_pad:
         scaler = StandardScaler(

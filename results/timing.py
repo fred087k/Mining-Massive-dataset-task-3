@@ -1,19 +1,22 @@
 
 # Allows us to access files from another folder.
-import shapely
-import argparse
-import pandas as pd
-from src import length_resampling, time_uniform_resampling, zero_padding, final_value_padding, h3_grid_vector, vectorization_interface
-from scripts import clean_data, build_trips
-import time
-import getpass
-import psutil
-import platform
-import os
 import sys
 from pathlib import Path
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import os
+import platform
+import psutil
+import getpass
+import time
+from scripts import clean_data, build_trips
+from results import clustering
+from src import length_resampling, time_uniform_resampling, zero_padding, final_value_padding, h3_grid_vector, vectorization_interface
+import pandas as pd
+import argparse
+import shapely
+
+
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -45,25 +48,25 @@ Rows and intervals allows us to experiment with various scaling properties og th
 
 """
 
-
 parser = argparse.ArgumentParser()
-parser.add_argument("--rows", type=int, default=4)
+parser.add_argument("--rows", type=int, default=1000)
 parser.add_argument("--intervals", type=int, default=10)
-parser.add_argument("--runs", type=int, default=5)
+parser.add_argument("--runs", type=int, default=1)
 args = parser.parse_args()
 
 
-# det her skal måske være baseret på en spark session?
 def main():
     print("\n-- Welcome to the timing setup -- \n")
     system_info()
-    # time_data_cleaning() # FULL DATASET
-    # time_trip_building(args.runs) # FULL DATASET.
+    # clean_data = time_data_cleaning(clean_data) # FULL DATASET
+    # trips = time_trip_building(args.runs, clean_data) # FULL DATASET.
     df = pd.read_csv(INPUT, delimiter=',')
     df = df[:args.rows]  # EXPERIMENT WITH SIZE OF DATASET.
     # EXPERIMENT WITH INTERVAL AMOUNT.
-    vector_strategies = time_vectorization(df, args.intervals, args.runs)
-    time_clustering(vector_strategies, df, args.runs)
+    vector_strategies, vectorized_data = time_vectorization(
+        df, args.intervals)
+
+    time_clustering(vector_strategies, vectorized_data)
 
 
 def system_info() -> None:
@@ -83,30 +86,33 @@ def system_info() -> None:
 # TODO -  TIL PATRICK: SKAL VI GØRE SÅLEDES DIN CLEANER OG BUILDER OGSÅ VIRKER PÅ ET VARIABLET ANTAL RÆKKER?
 
 
-def time_data_cleaning() -> None:
+def time_data_cleaning() -> None:  # Skal dette også gøres med en average?
     print("\n -- Data Cleaning --")
     start = time.perf_counter()
-    clean_data.main() # Virker ikke mere / hedder clean_data()
+    cleaned_data = clean_data.clean_data()  # Virker ikke mere / hedder clean_data()
     end = time.perf_counter()
     elapsed = end - start
     print(f'\n== Time taken cleaning data: {elapsed:.6f} seconds')
+    return cleaned_data
 
 
-def time_trip_building(runs) -> None:
+def time_trip_building(clean_data) -> None:
     print("\n -- Trip Building --")
     results = []
-    for _ in range(runs):
+    for _ in range(args.runs):
         start = time.perf_counter()
-        build_trips.main() # virker ikke mere / hedder build_trips() nu
+        # virker ikke mere / hedder build_trips() nu
+        trips = build_trips.build_trips(input_path=clean_data)
         end = time.perf_counter()
         elapsed = end - start
         results.append(elapsed)
     average = sum(results) / len(results)
     print(
-        f'\n== Average time taken bulding *ALL* trajetories (based on {runs} runs): {average:.6f} seconds')
+        f'\n== Average time taken bulding *ALL* trajetories (based on {args.runs} runs): {average:.6f} seconds')
+    return trips
 
 
-def time_vectorization(df, intervals, runs) -> None:
+def time_vectorization(df, intervals) -> None:
     print("\n -- Vectorization --")
 
     # Arguments for the H3 vector.
@@ -123,17 +129,21 @@ def time_vectorization(df, intervals, runs) -> None:
             resolution=resolution, minLng=minLng, minLat=minLat, maxLng=maxLng, maxLat=maxLat)
     ]
 
+    vectorized_data = []
     for strategies in vector_strategies:
         results = []
-        for _ in range(runs):
+        for i in range(args.runs):
             start = time.perf_counter()
             vectorized = strategies.vectorize(df)
             end = time.perf_counter()
             elapsed = end - start
             results.append(elapsed)
+        
+        vectorized_data.append(vectorized)
+            
         average = sum(results) / len(results)
         print(
-            f'== Average time taken {type(strategies).__name__}: {average:.6f} seconds for {df.shape[0]} rows based on {runs} runs.')
+            f'== Average time taken {type(strategies).__name__}: {average:.6f} seconds for {df.shape[0]} rows based on {args.runs} runs.')
         if isinstance(strategies, (zero_padding.Zero_padding, final_value_padding.Final_value_padding)):
             print(f"Largest point count from this {type(strategies).__name__}: " + str(
                 len(vectorized[0][1]) // 3))
@@ -141,20 +151,56 @@ def time_vectorization(df, intervals, runs) -> None:
             print(f'divided into {intervals} intervals.')
         elif isinstance(strategies, h3_grid_vector.H3_grid_vector):
             print(f'with grid resolution {resolution}.')
+    return vector_strategies, vectorized_data
 
-    return vector_strategies
 
-# TODO: Time hver enkelt clustering strategy
-def time_clustering(vector_strategies, df, runs) -> None:
-    print("-- K-Means Clustering --")
-    for strategies in vector_strategies:
-    results = []
-    for _ in range(runs):
-        start = time.perf_counter()
-        vectorized = strategies.vectorize(df)
-        end = time.perf_counter()
-        elapsed = end - start
-        results.append(elapsed)
+def time_clustering(vector_strategies, vectorized_data) -> None:
+    print("\n-- K-Means Clustering --")
+    maxIterations=10
+    maxK=6
+    for i, strategy in enumerate(vector_strategies):
+        print(type(strategy).__name__)
+        
+        results_prepare_data = []
+        results_clustering = []
+        results_inference = []
+        for e in range(args.runs):  
+            print("run: ", e)
+            
+            # PREPARING DATA
+            start_prepare_data = time.perf_counter()
+            training_df, test_df, scaler = clustering.prepare_data(
+                vectorized_data[i],isinstance(strategy, zero_padding.Zero_padding))
+            end_prepare_data = time.perf_counter()
+            elapsed_prepare_data = end_prepare_data - start_prepare_data
+            results_prepare_data.append(elapsed_prepare_data)
+            ("Made it")
+            # CLUSTERING
+            start_cluster = time.perf_counter()
+            trained_kmeans_model = clustering.k_means(
+                training_df, scaler, maxIterations, maxK)
+            end_cluster = time.perf_counter()
+            elapsed_cluster = end_cluster - start_cluster
+            results_clustering.append(elapsed_cluster)
+
+            # INFERENCING
+            start_inference = time.perf_counter()
+            clustering.k_means_inference(test_df, trained_kmeans_model)
+            end_inference = time.perf_counter()
+            elapsed_inference = end_inference - start_inference
+            results_inference.append(elapsed_inference)
+            
+        average_prepare_data = sum(results_prepare_data) / len(results_prepare_data)
+        print(
+            f'== Average time taken preparing data based on {type(strategy).__name__}: {average_prepare_data:.6f} seconds for {args.rows} rows based on {args.runs} runs.')
+
+        average_clustering = sum(results_clustering) / len(results_clustering)
+        print(
+            f'== Average time taken clustering based on {type(strategy).__name__}: {average_clustering:.6f} seconds for {args.rows} rows based on {args.runs} runs.')
+
+        average_inference = sum(results_inference) / len(results_inference)
+        print(
+            f'== Average time taken inferencing based on {type(strategy).__name__}: {average_inference:.6f} seconds for {args.rows} rows based on {args.runs} runs.')
 
 
 def time_evaluation() -> None:
