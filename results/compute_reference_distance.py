@@ -2,7 +2,7 @@ import numpy as np
 import traj_dist_rs as tdr
 
 def as_trajectory(t) -> np.ndarray:
-    a = np.ascontiguousarray(t, dtype=np.float64)
+    a = np.ascontiguousarray(np.asarray(t, dtype=np.float64)[:, :2])
     return a
 
 def dtw_distance(traj_1, traj_2) -> float:
