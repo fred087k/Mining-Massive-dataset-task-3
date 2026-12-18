@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pyspark.ml.clustering import KMeans
 from pyspark.ml.evaluation import ClusteringEvaluator
 from pyspark.sql import SparkSession
-from pyspark.ml.linalg import DenseVector, Vectors
+from pyspark.ml.linalg import DenseVector, SparseVector, Vectors
 from pyspark.ml.feature import (
     Imputer,
     VectorAssembler,
@@ -20,7 +20,6 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import shapely
 import argparse
-from scipy.sparse import issparse
 
 """
 Implements normal k-means clusterring.
@@ -81,10 +80,10 @@ def main():
 
     # NOTE When you want another vectorization strategy just uncomment it
     vector_strategies: list[vectorization_interface.Vectorization_interface] = [
-        time_uniform_resampling.Time_uniform_resampling(args.intervals),
-        length_resampling.Length_resampling(args.intervals),
-        zero_padding.Zero_padding(),
-        final_value_padding.Final_value_padding(),
+        # time_uniform_resampling.Time_uniform_resampling(args.intervals),
+        # length_resampling.Length_resampling(args.intervals),
+        # zero_padding.Zero_padding(),
+        # final_value_padding.Final_value_padding(),
         
         # Does not work currently.
         h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
@@ -95,7 +94,7 @@ def main():
         training_df, test_df, scaler = prepare_data(vectorized_data)
         trained_kmeans_model = k_means(training_df, scaler, args.maxIterations, args.maxK)
         results = k_means_inference(test_df, trained_kmeans_model)
-        print(f"{strategy.__class__} achieved silhoutte score on test data: {results}")
+        print(f"{strategy.__class__.__name__} achieved silhoutte score on test data: {results}")
 
 
 def k_means_inference(test_df, trained_pipeline_model) -> float:
@@ -118,12 +117,13 @@ def k_means(training_df, scaler, maxIterations, max_k):
     Tunes hyperparameters, trains based on given training data and returns calculated centroid positions in the full PipelineModel instance.
     """
     
-    scaled_model = scaler.fit(training_df)
-    scaled_training_model = scaled_model.transform(training_df) # .cache()
 
     if isinstance(scaler, Normalizer): # for sparse vectors
         measure = "cosine"
+        scaled_training_model = scaler.transform(training_df)
     elif isinstance(scaler, StandardScaler): # for dense vectors
+        scaled_model = scaler.fit(training_df)
+        scaled_training_model = scaled_model.transform(training_df) # .cache()
         measure = "squaredEuclidean"
     else:
         raise TypeError()
@@ -175,7 +175,7 @@ def k_means(training_df, scaler, maxIterations, max_k):
     for center in kmeans_final.clusterCenters():
         print(center)
         
-    final_pipeline_model = PipelineModel(stages=[scaled_model, kmeans_final])
+    final_pipeline_model = PipelineModel(stages=[scaler if is_sparse else scaled_model, kmeans_final])
         
     return final_pipeline_model
         
@@ -219,9 +219,8 @@ def prepare_data(vectorized_data):
     return training_df, test_df, scaler
 
 def _make_spark_vec(trip):
-    if issparse(trip):
-        coo = trip.tocoo()
-        return Vectors.sparse(trip.shape[-1], coo.col, coo.data)
+    if isinstance(trip, SparseVector):
+        return trip
     return Vectors.dense(trip)
 
 def get_silhoutte_width_score(predictionss) -> None:
