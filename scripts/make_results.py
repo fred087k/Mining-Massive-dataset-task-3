@@ -404,9 +404,6 @@ def main():
     # 3.4 Clustering
     
     
-    # 3.5 Timing
-    
-    
     return
     
 if __name__ == "__main__":
