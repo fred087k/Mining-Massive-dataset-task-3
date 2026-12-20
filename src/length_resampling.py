@@ -4,13 +4,37 @@ import numpy as np
 from haversine import haversine_vector
 from geopy.distance import geodesic
 
+from .projection import lon_lat_t_to_xyt
 
 class Length_resampling():
-    def __init__(self, length_intervals: int):
-        self.length_intervals = length_intervals
+    # def __init__(self, length_intervals: int):
+    #     self.length_intervals = length_intervals
 
+    ### TRYING TO MAKE IT WORK WITH SPEARMAN DATA ###
+    def __init__(self, length_intervals: int, speed: float):
+        self.length_intervals = length_intervals
+        self.speed = speed
     
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
+        
+        vector = []
+        for trip_id, wkt in zip(df["trip_id"], df["wkt"]):
+            coords = shp.get_coordinates(shp.from_wkt(wkt), include_m=True)
+            x, y, t = lon_lat_t_to_xyt(coords, self.speed).transpose()
+            
+            along = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+            
+            new_along = np.linspace(0, along[-1], self.length_intervals)
+            new_x = np.interp(new_along, along, x)
+            new_y = np.interp(new_along, along, y)
+            new_t = np.interp(new_along, along, t)
+            
+            features = np.column_stack([new_x, new_y, new_t]).ravel().tolist()
+            vector.append((trip_id, features))
+            
+        return vector
+    #################################################
+        
         """
         Idea: Every step should cover the exact same distance based on the amount of intervals provided by the user.
         

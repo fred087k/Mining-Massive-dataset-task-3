@@ -4,3 +4,4 @@
 *.txt
 .vscode
 *.pkl
+median_speed.py

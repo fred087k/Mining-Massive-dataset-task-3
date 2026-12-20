@@ -1,6 +1,8 @@
+import sys
+
 from scripts import clean_data, build_trips, generate_trip_pairs
 from results import compute_reference_distance, compute_spearman, compute_vector_distance, padding_distortion, reconstruction_error
-from src import time_uniform_resampling, length_resampling, h3_grid_vector, zero_padding, final_value_padding, vectorization_interface
+from src import time_uniform_resampling, length_resampling, h3_grid_vector, zero_padding, final_value_padding, projection
 
 import numpy as np
 import pandas as pd
@@ -10,11 +12,13 @@ import pickle
 
 from pathlib import Path
 
+SPEED = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0
+
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 """ zero_cache = PROJECT_DIR / "csv" / "zero_vectorized.pkl" """
-length_cache = PROJECT_DIR / "csv" / "length_vectorized.pkl"
-time_cache = PROJECT_DIR / "csv" / "time_vectorized.pkl"
-h3_cache = PROJECT_DIR / "csv" / "h3_vectorized.pkl"
+length_cache = PROJECT_DIR / "csv" / f"length_vectorized_speed_{SPEED:g}.pkl"
+time_cache = PROJECT_DIR / "csv" / f"time_vectorized_speed_{SPEED:g}.pkl"
+h3_cache = PROJECT_DIR / "csv" / f"h3_vectorized_speed_{SPEED:g}.pkl"
 
 # NOTE: for faster testing/debugging
 clean_path = PROJECT_DIR / "csv" / "nari_dynamic_clean.csv"
@@ -24,23 +28,24 @@ pairs_path = PROJECT_DIR / "csv" / "pairs.csv"
 def main():
     # 1 - BUILD AND CLEAN
     # 1.1 clean data
-    # clean_path = clean_data.clean_data()
+    clean_path = clean_data.clean_data()
     
     # 1.2 build trips
-    # trips_path = build_trips.build_trips(input_path=clean_path)
+    trips_path = build_trips.build_trips(input_path=clean_path)
     
     # 1.3 generate trip pairs
-    # pairs_path = generate_trip_pairs.generate_pairs(input_path=trips_path)
+    pairs_path = generate_trip_pairs.generate_pairs(input_path=trips_path)
     
     # 2 - VECTORIZE
+    
     # 2.1 Load trips
     print(f"loading trips from {trips_path}")
     trips = pd.read_csv(trips_path, usecols=["trip_id", "n_points", "wkt"])
-
+        
     interval = 10 #NOTE maybe not fixed amount
     # 2.2 vector time-resample
     print("Vectorization using Time-Resample status: On-going")
-    time_uniform_inst = time_uniform_resampling.Time_uniform_resampling(interval)
+    time_uniform_inst = time_uniform_resampling.Time_uniform_resampling(sampling_rate=interval, speed=SPEED)
     if time_cache.exists():
         print("Cache exists: loading ...")
         time_vectorized = pickle.loads(time_cache.read_bytes())
@@ -52,7 +57,7 @@ def main():
    
     # 2.3 vector length-resample
     print("Vectorization using Length-Resample status: On-going")
-    length_inst = length_resampling.Length_resampling(interval)
+    length_inst = length_resampling.Length_resampling(length_intervals=interval, speed=SPEED)
     if length_cache.exists():
         print("Cache exists: loading ...")
         length_vectorized = pickle.loads(length_cache.read_bytes())
@@ -64,22 +69,13 @@ def main():
     
     # 2.4 vector zero-padding
     print("Vectorization using Zero-Padding status: On-going")
-    zero_inst = zero_padding.Zero_padding()
-    
-    # if zero_cache.exists():
-    #     print("Cache exists: loading ...")
-    #     zero_vectorized = pickle.loads(zero_cache.read_bytes())
-    # else:
-    #     zero_vectorized = zero_inst.vectorize(trips)
-    #     print("Writing vectors to cache ...")
-    #     zero_cache.write_bytes(pickle.dumps(zero_vectorized))
-    
+    zero_inst = zero_padding.Zero_padding(speed=SPEED)
     zero_vectorized = zero_inst.vectorize(trips)
     print("Vectorization using Zero-Padding status: Done")
     
     # 2.5 vector last-value-padding
     print("Vectorization using Last-Value-Padding status: On-going")
-    last_valv_inst = final_value_padding.Final_value_padding()
+    last_valv_inst = final_value_padding.Final_value_padding(speed=SPEED)
     last_value_vectorized = last_valv_inst.vectorize(trips)
     print("Vectorization using Last-Value-Padding status: Done")
 
@@ -105,7 +101,7 @@ def main():
         
     # 3.2 PIPELINE FOR SPEARMAN
     coords = {
-        trip_id: np.ascontiguousarray(np.asarray(shapely.from_wkt(w).coords)[:, :2])
+        trip_id: projection.to_xyt(w, SPEED)
         for trip_id, w in zip(trips["trip_id"], trips["wkt"])
     }
     
@@ -177,22 +173,6 @@ def main():
     zero_euclidean_vector, zero_cosine_vector = np.asarray(zero_euclidean), np.asarray(zero_cosine)
     print("Vector distance Calculation for Zero-Padding: Done")
 
-    
-    # print("Computing vector distance for Zero-Padding ...")
-    # zero_features = dict(zero_vectorized)
-    # print("euclidean ...")
-    # zero_euclidean_vector = np.asarray([
-    #     compute_vector_distance.euclidean_distance(zero_features[a], zero_features[b])
-    #     for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    # ])
-    
-    # print("cosine ...")
-    # zero_cosine_vector = np.asarray([
-    #     compute_vector_distance.cosine_distance(zero_features[a], zero_features[b])
-    #     for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    # ])
-    # print("Vector distance Calculation for Zero-Padding: Done")
-    
     # 3.2.2.4 vector distance last-value-padding
     print("Computing vector distance for Last-Value-Padding ...")
     
@@ -218,21 +198,7 @@ def main():
     lv_euclidean_vector, lv_cosine_vector = np.asarray(lv_euclidean), np.asarray(lv_cosine)
     print("Vector distance Calculation for Last-Value-Padding: Done")
 
-    
-    # print("Computing vector distance for Last-Value-Padding ...")
-    # last_value_features = dict(last_value_vectorized)
-    # print("euclidean ...")
-    # lv_euclidean_vector = np.asarray([
-    #     compute_vector_distance.euclidean_distance(last_value_features[a], last_value_features[b])
-    #     for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    # ])
-    
-    # print("cosine ...")
-    # lv_cosine_vector = np.asarray([
-    #     compute_vector_distance.cosine_distance(last_value_features[a], last_value_features[b])
-    #     for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    # ])
-    # print("Vector distance Calculation for Last-Value-Padding: Done")
+    del zero_vectorized, zero_features, last_value_vectorized, last_value_features
     
     # 3.2.2.5 vector distance h3
     print("Computing vector distance for H3 ...")
@@ -249,6 +215,16 @@ def main():
         for a, b in zip(pairs["trip_a"], pairs["trip_b"])
     ])
     print("Vector distance Calculation for H3: Done")
+    
+    pair_distances = pairs.assign(
+        dwt=dwt_vector, frechet=frechet_vector, sspd=sspd_vector,
+        time_euclidean=time_euclidean_vector, time_cosine=time_cosine_vector,
+        length_euclidean=length_euclidean_vector, length_cosine=length_cosine_vector,
+        zero_euclidean=zero_euclidean_vector, zero_cosine=zero_cosine_vector,
+        last_value_euclidean=lv_euclidean_vector, last_value_cosine=lv_cosine_vector,
+        h3_euclidean=h3_euclidean_vector, h3_cosine=h3_cosine_vector
+    )
+    pair_distances.to_csv(PROJECT_DIR / "csv" / f"pair_distances_speed{SPEED:g}.csv", index=False)
     
     # 3.2.3 compute spearman between reference and vector distances
     # 3.2.3.1 spearman on time-resample
@@ -329,38 +305,43 @@ def main():
     spearman_results = pd.DataFrame([
         ("time", "dtw", "euclidean", time_dwt_euclidean_spearman),
         ("time", "dtw", "cosine", time_dwt_cosine_spearman),
-        ("time", "frecheet", "euclidean", time_frechet_euclidean_spearman),
+        ("time", "frechet", "euclidean", time_frechet_euclidean_spearman),
         ("time", "frechet", "cosine", time_frechet_cosine_spearman),
         ("time", "sspd", "euclidean", time_sspd_euclidean_spearman),
         ("time", "sspd", "cosine", time_sspd_cosine_spearman),
         ("length", "dtw", "euclidean", length_dwt_euclidean_spearman),
         ("length", "dtw", "cosine", length_dwt_cosine_spearman),
-        ("length", "frecheet", "euclidean", length_frechet_euclidean_spearman),
+        ("length", "frechet", "euclidean", length_frechet_euclidean_spearman),
         ("length", "frechet", "cosine", length_frechet_cosine_spearman),
         ("length", "sspd", "euclidean", length_sspd_euclidean_spearman),
         ("length", "sspd", "cosine", length_sspd_cosine_spearman),
         ("zero", "dtw", "euclidean", zero_dwt_euclidean_spearman),
         ("zero", "dtw", "cosine", zero_dwt_cosine_spearman),
-        ("zero", "frecheet", "euclidean", zero_frechet_euclidean_spearman),
+        ("zero", "frechet", "euclidean", zero_frechet_euclidean_spearman),
         ("zero", "frechet", "cosine", zero_frechet_cosine_spearman),
         ("zero", "sspd", "euclidean", zero_sspd_euclidean_spearman),
         ("zero", "sspd", "cosine", zero_sspd_cosine_spearman),
         ("last_value", "dtw", "euclidean", lv_dwt_euclidean_spearman),
         ("last_value", "dtw", "cosine", lv_dwt_cosine_spearman),
-        ("last_value", "frecheet", "euclidean", lv_frechet_euclidean_spearman),
+        ("last_value", "frechet", "euclidean", lv_frechet_euclidean_spearman),
         ("last_value", "frechet", "cosine", lv_frechet_cosine_spearman),
         ("last_value", "sspd", "euclidean", lv_sspd_euclidean_spearman),
         ("last_value", "sspd", "cosine", lv_sspd_cosine_spearman),
         ("h3", "dtw", "euclidean", h3_dwt_euclidean_spearman),
         ("h3", "dtw", "cosine", h3_dwt_cosine_spearman),
-        ("h3", "frecheet", "euclidean", h3_frechet_euclidean_spearman),
+        ("h3", "frechet", "euclidean", h3_frechet_euclidean_spearman),
         ("h3", "frechet", "cosine", h3_frechet_cosine_spearman),
         ("h3", "sspd", "euclidean", h3_sspd_euclidean_spearman),
         ("h3", "sspd", "cosine", h3_sspd_cosine_spearman),
     ], columns=["method", "reference", "vector_distance", "spearman"])
     
+    spearman_results["speed"] = SPEED
+    
     print("Writing results to csv/spearman.csv")
-    spearman_results.to_csv(PROJECT_DIR / "csv" / "spearman.csv", index=False)
+    spearman_results.to_csv(PROJECT_DIR / "csv" / f"spearman_speed_{SPEED:g}.csv", index=False)
+    
+    spearman = pd.concat(pd.read_csv(f) for f in (PROJECT_DIR / "csv").glob("spearman_speed_*.csv"))
+    spearman.to_csv(PROJECT_DIR / "csv" / "spearman_total.csv", index=False)
     
     # 3.3 PIPELINE FOR RECONSTRUCTION ERROR / PADDING DISTORTION
     print("Computing reconstruction-error / paddiong-distortion for eligible strategies ...")
@@ -384,16 +365,16 @@ def main():
     
     # 3.3.3 compute padding distortion for zero-padding
     print("padding distortion for zero-padding ...")
-    trip_lengths = padding_distortion.load_trip_lengths(trips_path)
-    
-    zero_distortion = padding_distortion.padding_distortion(pairs, padding_distortion.to_arrays(zero_vectorized), trip_lengths)
-    zero_distortion.to_csv(PROJECT_DIR / "csv" / "padding_distortion_zero.csv", index=False)
+    total_points = int(trips["n_points"].max())
+        
+    zero_distortion = padding_distortion.padding_distortion(pairs, coords, total_points, "zero")
+    zero_distortion.to_csv(PROJECT_DIR / "csv" / f"padding_distortion_zero_speed_{SPEED:g}.csv", index=False)
     print("Done")
     
     # 3.3.4 compute padding distortion for last-value-padding
     print("reconstruction error for length resample ...")
-    last_value_distortion = padding_distortion.padding_distortion(pairs, padding_distortion.to_arrays(last_value_vectorized), trip_lengths)
-    last_value_distortion.to_csv(PROJECT_DIR / "csv" / "padding_distortion_last_value.csv", index=False)
+    last_value_distortion = padding_distortion.padding_distortion(pairs, coords, total_points, "last_value")
+    last_value_distortion.to_csv(PROJECT_DIR / "csv" / f"padding_distortion_last_value_{SPEED:g}.csv", index=False)
     print("Done")
 
     print("Results written to: "
@@ -404,7 +385,7 @@ def main():
     # 3.4 Clustering
     
     
-    return
+    
     
 if __name__ == "__main__":
     main()

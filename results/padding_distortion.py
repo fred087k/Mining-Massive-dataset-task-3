@@ -1,36 +1,40 @@
+from typing import Literal
+
 import numpy as np
 import pandas as pd
 
 from .compute_vector_distance import euclidean_distance
 
-def load_trip_lengths(trips_csv) -> dict[str, str]:
-    trips = pd.read_csv(trips_csv, usecols=["trip_id", "n_points"])
-    return dict(zip(trips["trip_id"], trips["n_points"]))
-
-def to_arrays(vectors: list[tuple[str, list[float | str]]]) -> dict[str, np.ndarray]:
-    arrays = {trip_id: np.asarray(values, dtype=np.float64) for trip_id, values in vectors}
-    return arrays
-
-def padding_breakdown(vec_a, vec_b, n_a, n_b) -> dict[str, float]:
-    n = min(n_a, n_b)
-    total = euclidean_distance(vec_a, vec_b)
-    real = euclidean_distance(vec_a[:3 * n], vec_b[:3 * n])
-    time = euclidean_distance(vec_a[2::3], vec_b[2::3])
+def padding_breakdown(points_a: np.ndarray, points_b: np.ndarray, total_points: int, padding: str) -> dict[str, float]:
+    if len(points_a) > len(points_b):
+        points_a, points_b = points_b, points_a
+    
+    n, m = len(points_a), len(points_b)
+    tail = total_points - m
+    
+    real_squared = ((points_a - points_b[:n]) ** 2).sum(axis=0)
+    if padding == "zero":
+        padding_squared = (points_b[n:] ** 2).sum(axis=0)
+    else:
+        padding_squared = ((points_b[n:] - points_a[-1]) ** 2).sum(axis=0) + tail * (points_b[-1] - points_a[-1]) ** 2
+    
+    total_squared = real_squared + padding_squared
+    total = total_squared.sum()
     
     return {
-        "vector_distance": total,
-        "real_distance": real,
-        "padding_share": 1 - real ** 2 / total ** 2 if total > 0 else 0.0,
-        "time_share": time ** 2 / total ** 2 if total > 0 else 0.0,
+        "vector_distance": float(np.sqrt(total)),
+        "real_distance": float(np.sqrt(real_squared.sum())),
+        "padding_share": float(padding_squared.sum() / total) if total > 0 else 0.0,
+        "time_share": float(total_squared[2] / total) if total > 0 else 0.0,
     }
 
-def padding_distortion(pairs: pd.DataFrame, arrays: dict[str, np.ndarray], lengths: dict[str, int]) -> pd.DataFrame:
-    n_a = pairs["trip_a"].map(lengths).to_numpy()
-    n_b = pairs["trip_b"].map(lengths).to_numpy()
+def padding_distortion(pairs: pd.DataFrame, coords: dict[str, np.ndarray], total_points: int, padding: str) -> pd.DataFrame:
+    n_a = pairs["trip_a"].map(lambda trip_id: len(coords[trip_id])).to_numpy()
+    n_b = pairs["trip_b"].map(lambda trip_id: len(coords[trip_id])).to_numpy()
     
     rows = pd.DataFrame(
-        [padding_breakdown(arrays[a], arrays[b], na, nb)
-         for a, b, na, nb in zip(pairs["trip_a"], pairs["trip_b"], n_a, n_b)],
+        [padding_breakdown(coords[a], coords[b], total_points, padding)
+         for a, b in zip(pairs["trip_a"], pairs["trip_b"])],
         index=pairs.index,
     )
     
