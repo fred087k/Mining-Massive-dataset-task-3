@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from haversine import haversine_vector
 
-from clean_data import positions, shifted, speed_kn, MAX_SPEED_KN
+from .clean_data import positions, shifted, speed_kn, MAX_SPEED_KN
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
