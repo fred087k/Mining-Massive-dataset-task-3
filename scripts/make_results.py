@@ -13,6 +13,8 @@ import pickle
 from pathlib import Path
 
 SPEED = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0
+H3_RESOLUTION = int(sys.argv[2]) if len(sys.argv) > 2 else 7 
+LENGHT_TIME_SAMPLING = int(sys.argv[3]) if len(sys.argv) > 3 else 10
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 """ zero_cache = PROJECT_DIR / "csv" / "zero_vectorized.pkl" """
@@ -26,14 +28,16 @@ trips_path = PROJECT_DIR / "csv" / "nari_trips.csv"
 pairs_path = PROJECT_DIR / "csv" / "pairs.csv"
 
 def main():
+    # NOTE: BUILDING AND CLEANING ARE DONE IN THE median_speed.py file now. WAS NOT NECESSARY FOR EACH RUN.
+    
     # 1 - BUILD AND CLEAN
-    # 1.1 clean data
-    clean_path = clean_data.clean_data()
+    # # 1.1 clean data
+    # clean_path = clean_data.clean_data()
     
-    # 1.2 build trips
-    trips_path = build_trips.build_trips(input_path=clean_path)
+    # # 1.2 build trips
+    # trips_path = build_trips.build_trips(input_path=clean_path)
     
-    # 1.3 generate trip pairs
+    # # 1.3 generate trip pairs
     pairs_path = generate_trip_pairs.generate_pairs(input_path=trips_path)
     
     # 2 - VECTORIZE
@@ -41,11 +45,12 @@ def main():
     # 2.1 Load trips
     print(f"loading trips from {trips_path}")
     trips = pd.read_csv(trips_path, usecols=["trip_id", "n_points", "wkt"])
-        
-    interval = 10 #NOTE maybe not fixed amount
+    
+    # NOTE: Fixed value. Scaled in make_scaling.py together with resolution of H3
+    intervals = 10
     # 2.2 vector time-resample
     print("Vectorization using Time-Resample status: On-going")
-    time_uniform_inst = time_uniform_resampling.Time_uniform_resampling(sampling_rate=interval, speed=SPEED)
+    time_uniform_inst = time_uniform_resampling.Time_uniform_resampling(sampling_rate=intervals, speed=SPEED)
     if time_cache.exists():
         print("Cache exists: loading ...")
         time_vectorized = pickle.loads(time_cache.read_bytes())
@@ -57,7 +62,7 @@ def main():
    
     # 2.3 vector length-resample
     print("Vectorization using Length-Resample status: On-going")
-    length_inst = length_resampling.Length_resampling(length_intervals=interval, speed=SPEED)
+    length_inst = length_resampling.Length_resampling(length_intervals=intervals, speed=SPEED)
     if length_cache.exists():
         print("Cache exists: loading ...")
         length_vectorized = pickle.loads(length_cache.read_bytes())
@@ -108,7 +113,7 @@ def main():
     # 3.2.1 compute reference distances
     print("Computing reference distances ...")
     print("DWT ...")
-    dwt_vector = np.asarray([
+    dtw_vector = np.asarray([
         compute_reference_distance.dtw_distance(coords[a], coords[b])
         for a, b in zip(pairs["trip_a"], pairs["trip_b"])
     ])
@@ -216,23 +221,24 @@ def main():
     ])
     print("Vector distance Calculation for H3: Done")
     
+    dtw_vector.to_csv(PROJECT_DIR / "csv" / f"dtw_vector_{SPEED:g}.csv", index=False)
     pair_distances = pairs.assign(
-        dwt=dwt_vector, frechet=frechet_vector, sspd=sspd_vector,
+        dtw=dtw_vector, frechet=frechet_vector, sspd=sspd_vector,
         time_euclidean=time_euclidean_vector, time_cosine=time_cosine_vector,
         length_euclidean=length_euclidean_vector, length_cosine=length_cosine_vector,
         zero_euclidean=zero_euclidean_vector, zero_cosine=zero_cosine_vector,
         last_value_euclidean=lv_euclidean_vector, last_value_cosine=lv_cosine_vector,
         h3_euclidean=h3_euclidean_vector, h3_cosine=h3_cosine_vector
     )
-    pair_distances.to_csv(PROJECT_DIR / "csv" / f"pair_distances_speed{SPEED:g}.csv", index=False)
+    pair_distances.to_csv(PROJECT_DIR / "csv" / f"pair_distances_speed_{SPEED:g}.csv", index=False)
     
     # 3.2.3 compute spearman between reference and vector distances
     # 3.2.3.1 spearman on time-resample
     print("Computing spearman for Time-Resample ...")
     # 3.2.3.1.1 DWT
     print("DWT ...")
-    time_dwt_euclidean_spearman = compute_spearman.spearman(dwt_vector, time_euclidean_vector)
-    time_dwt_cosine_spearman = compute_spearman.spearman(dwt_vector, time_cosine_vector)
+    time_dwt_euclidean_spearman = compute_spearman.spearman(dtw_vector, time_euclidean_vector)
+    time_dwt_cosine_spearman = compute_spearman.spearman(dtw_vector, time_cosine_vector)
     # 3.2.3.1.2 Frechet
     print("Frechet ...")
     time_frechet_euclidean_spearman = compute_spearman.spearman(frechet_vector, time_euclidean_vector)
@@ -246,8 +252,8 @@ def main():
     print("Computing spearman for Length-Resample ...")
     # 3.2.3.2.1 DWT
     print("DWT ...")
-    length_dwt_euclidean_spearman = compute_spearman.spearman(dwt_vector, length_euclidean_vector)
-    length_dwt_cosine_spearman = compute_spearman.spearman(dwt_vector, length_cosine_vector)
+    length_dwt_euclidean_spearman = compute_spearman.spearman(dtw_vector, length_euclidean_vector)
+    length_dwt_cosine_spearman = compute_spearman.spearman(dtw_vector, length_cosine_vector)
     # 3.2.3.2.2 Frechet
     print("Frechet ...")
     length_frechet_euclidean_spearman = compute_spearman.spearman(frechet_vector, length_euclidean_vector)
@@ -261,8 +267,8 @@ def main():
     print("Computing spearman for Zero-Padding ...")
     # 3.2.3.3.1 DWT
     print("DWT ...")
-    zero_dwt_euclidean_spearman = compute_spearman.spearman(dwt_vector, zero_euclidean_vector)
-    zero_dwt_cosine_spearman = compute_spearman.spearman(dwt_vector, zero_cosine_vector)
+    zero_dwt_euclidean_spearman = compute_spearman.spearman(dtw_vector, zero_euclidean_vector)
+    zero_dwt_cosine_spearman = compute_spearman.spearman(dtw_vector, zero_cosine_vector)
     # 3.2.3.3.2 Frechet
     print("Frechet ...")
     zero_frechet_euclidean_spearman = compute_spearman.spearman(frechet_vector, zero_euclidean_vector)
@@ -276,8 +282,8 @@ def main():
     print("Computing spearman for Last-Value-Padding ...")
     # 3.2.3.4.1 DWT
     print("DWT ...")
-    lv_dwt_euclidean_spearman = compute_spearman.spearman(dwt_vector, lv_euclidean_vector)
-    lv_dwt_cosine_spearman = compute_spearman.spearman(dwt_vector, lv_cosine_vector)
+    lv_dwt_euclidean_spearman = compute_spearman.spearman(dtw_vector, lv_euclidean_vector)
+    lv_dwt_cosine_spearman = compute_spearman.spearman(dtw_vector, lv_cosine_vector)
     # 3.2.3.4.2 Frechet
     print("Frechet ...")
     lv_frechet_euclidean_spearman = compute_spearman.spearman(frechet_vector, lv_euclidean_vector)
@@ -291,8 +297,8 @@ def main():
     print("Computing spearman for H3 ...")
     # 3.2.3.5.1 DWT
     print("DWT ...")
-    h3_dwt_euclidean_spearman = compute_spearman.spearman(dwt_vector, h3_euclidean_vector)
-    h3_dwt_cosine_spearman = compute_spearman.spearman(dwt_vector, h3_cosine_vector)
+    h3_dwt_euclidean_spearman = compute_spearman.spearman(dtw_vector, h3_euclidean_vector)
+    h3_dwt_cosine_spearman = compute_spearman.spearman(dtw_vector, h3_cosine_vector)
     # 3.2.3.5.2 Frechet
     print("Frechet ...")
     h3_frechet_euclidean_spearman = compute_spearman.spearman(frechet_vector, h3_euclidean_vector)
