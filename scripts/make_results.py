@@ -221,7 +221,6 @@ def main():
     ])
     print("Vector distance Calculation for H3: Done")
     
-    dtw_vector.to_csv(PROJECT_DIR / "csv" / f"dtw_vector_{SPEED:g}.csv", index=False)
     pair_distances = pairs.assign(
         dtw=dtw_vector, frechet=frechet_vector, sspd=sspd_vector,
         time_euclidean=time_euclidean_vector, time_cosine=time_cosine_vector,
