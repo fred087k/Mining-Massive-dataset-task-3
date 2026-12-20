@@ -12,10 +12,12 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 TRIPS_PATH = PROJECT_DIR / "csv" / "nari_trips.csv"
 PAIRS_PATH = PROJECT_DIR / "csv" / "pairs.csv"
 
+REFERENCES = ["dtw", "frechet", "sspd"]
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--speed", type=float, required=True)
-    parser.add_argument("--method", nargs="+", choices=["time", "length", "h3"], required=True)
+    parser.add_argument("--methods", nargs="+", choices=["time", "length", "h3"], required=True)
     parser.add_argument("--intervals", nargs="+", type=int, default=[])
     parser.add_argument("--resolutions", nargs="+", type=int, default=[])
     return parser.parse_args()
@@ -37,7 +39,15 @@ def pair_distances(pairs: pd.DataFrame, items: dict, distance: Callable, **kwarg
         distance(items[a], items[b], **kwargs)
         for a, b in zip(pairs["trip_a"], pairs["trip_b"])
     ])
+
+def load_or_compute_references(trips: pd.DataFrame, pairs: pd.DataFrame, speed: float) -> pd.DataFrame:
+    make_results_file = PROJECT_DIR / "csv" / f"pair_distances_speed_{speed:g}.csv"
+    if make_results_file.exists():
+        print(f"    reusing references from {make_results_file.name}")
+        return pd.read_csv(make_results_file)[[*pairs.columns, *REFERENCES]]
     
+    return reference_distances(trips, pairs, speed)
+  
 def reference_distances(trips: pd.DataFrame, pairs: pd.DataFrame, speed: float) -> pd.DataFrame:
     coords = {trip_id: projection.to_xyt(wkt, speed) for trip_id, wkt in zip(trips["trip_id"], trips["wkt"])}
     return pairs.assign(
@@ -74,8 +84,7 @@ def spearman_rows(references: pd.DataFrame, distances: pd.DataFrame, method: str
                          "Delete the csv/scaling folder and run again")
         
     rows = [
-        (method, parameter, reference, metric,
-         compute_spearman.spearman(references[reference].to_numpy(), distances[metric].to_numpy()) speed)
+        (method, parameter, reference, metric, compute_spearman.spearman(references[reference].to_numpy(), distances[metric].to_numpy()), speed)
         for reference in REFERENCES 
         for metric in ["euclidean", "cosine"]
     ]
@@ -92,15 +101,15 @@ def main():
     pairs = pd.read_csv(PAIRS_PATH)
     
     print("reference distances ...")
-    references = cached_csv(speed_dir / "reference.csv", lambda: reference_distances(trips, pairs, args.speed))
+    references = cached_csv(speed_dir / "reference.csv", lambda: load_or_compute_references(trips, pairs, args.speed))
     
     parameters = {"time": args.intervals, "length": args.intervals, "h3": args.resolutions}
-    for method in args.method:
+    for method in args.methods:
         for parameter in parameters[method]:
             name = f"{method}_{parameter}"
             print(f"{name}")
             distances = cached_csv(
-                speed_dir / f"{name}.csv"
+                speed_dir / f"{name}.csv",
                 lambda: method_distances(method, parameter, trips, pairs, args.speed),
             )
             spearman_rows(references, distances, method, parameter, args.speed).to_csv(

@@ -26,6 +26,7 @@ h3_cache = PROJECT_DIR / "csv" / f"h3_vectorized_speed_{SPEED:g}.pkl"
 clean_path = PROJECT_DIR / "csv" / "nari_dynamic_clean.csv"
 trips_path = PROJECT_DIR / "csv" / "nari_trips.csv"
 pairs_path = PROJECT_DIR / "csv" / "pairs.csv"
+pair_distances_path = PROJECT_DIR / "csv" / f"pair_distances_speed_{SPEED:g}.csv"
 
 def main():
     # NOTE: BUILDING AND CLEANING ARE DONE IN THE median_speed.py file now. WAS NOT NECESSARY FOR EACH RUN.
@@ -75,13 +76,15 @@ def main():
     # 2.4 vector zero-padding
     print("Vectorization using Zero-Padding status: On-going")
     zero_inst = zero_padding.Zero_padding(speed=SPEED)
-    zero_vectorized = zero_inst.vectorize(trips)
+    if not pair_distances_path.exists():
+        zero_vectorized = zero_inst.vectorize(trips)
     print("Vectorization using Zero-Padding status: Done")
     
     # 2.5 vector last-value-padding
     print("Vectorization using Last-Value-Padding status: On-going")
     last_valv_inst = final_value_padding.Final_value_padding(speed=SPEED)
-    last_value_vectorized = last_valv_inst.vectorize(trips)
+    if not pair_distances_path.exists():
+        last_value_vectorized = last_valv_inst.vectorize(trips)
     print("Vectorization using Last-Value-Padding status: Done")
 
     # 2.6 vector H3
@@ -110,127 +113,148 @@ def main():
         for trip_id, w in zip(trips["trip_id"], trips["wkt"])
     }
     
-    # 3.2.1 compute reference distances
-    print("Computing reference distances ...")
-    print("DWT ...")
-    dtw_vector = np.asarray([
-        compute_reference_distance.dtw_distance(coords[a], coords[b])
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    
-    print("Frechet ...")
-    frechet_vector = np.asarray([
-        compute_reference_distance.frechet_distance(coords[a], coords[b])
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    
-    print("SSPD ...")
-    sspd_vector = np.asarray([
-        compute_reference_distance.sspd_distance(coords[a], coords[b])
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    print("Reference distance calculation: Done")
-    
-    # 3.2.2 compute vector distances
-    # 3.2.2.1 vector distance time-resample
-    print("Computing vector distance for Time-Resample ...")
+    # Loading data
     time_features = dict(time_vectorized)
-    print("euclidean ...")
-    time_euclidean_vector = np.asarray([
-        compute_vector_distance.euclidean_distance(time_features[a], time_features[b])
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    
-    print("cosine ...")
-    time_cosine_vector = np.asarray([
-        compute_vector_distance.cosine_distance(time_features[a], time_features[b])
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    print("Vector distance Calculation for Time-Resample: Done")
-    
-    # 3.2.2.2 vector distance length-resample
-    print("Computing vector distance for Length-Resample ...")
     length_features = dict(length_vectorized)
-    print("euclidean ...")
-    length_euclidean_vector = np.asarray([
-        compute_vector_distance.euclidean_distance(length_features[a], length_features[b])
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
     
-    print("cosine ...")
-    length_cosine_vector = np.asarray([
-        compute_vector_distance.cosine_distance(length_features[a], length_features[b])
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    print("Vector distance Calculation for Length-Resample: Done")
-    
-    # 3.2.2.3 vector distance zero-padding
-    n_points = dict(zip(trips["trip_id"], trips["n_points"]))
-    
-    print("Computing vector distance for Zero-Padding ...")
-    zero_features = dict(zero_vectorized)
-    zero_euclidean, zero_cosine = [], []
-    for a, b in zip(pairs["trip_a"], pairs["trip_b"]):
-        m = 3 * max(n_points[a], n_points[b])
-        va, vb = zero_features[a][:m], zero_features[b][:m]
-        zero_euclidean.append(compute_vector_distance.euclidean_distance(va, vb))
-        zero_cosine.append(compute_vector_distance.cosine_distance(va, vb))
-    zero_euclidean_vector, zero_cosine_vector = np.asarray(zero_euclidean), np.asarray(zero_cosine)
-    print("Vector distance Calculation for Zero-Padding: Done")
-
-    # 3.2.2.4 vector distance last-value-padding
-    print("Computing vector distance for Last-Value-Padding ...")
-    
-    last_value_features = dict(last_value_vectorized)
-    M = len(next(iter(last_value_features.values()))) // 3
-    lv_euclidean, lv_cosine = [], []
-    
-    for a, b in zip(pairs["trip_a"], pairs["trip_b"]):
-        m = max(n_points[a], n_points[b])
-        tail = M -m
-        va = np.asarray(last_value_features[a][:3 * m])
-        vb = np.asarray(last_value_features[b][:3 * m])
-        la, lb = va[-3:], vb[-3:]
+    if pair_distances_path.exists():
+        print(f"Pair distances exist: loading {pair_distances_path.name} ...")
+        pair_distances = pd.read_csv(pair_distances_path)
         
-        squared = np.sum((va - vb) ** 2) + tail * np.sum((la - lb) ** 2)
-        dot = np.dot(va, vb) + tail * np.dot(la, lb)
-        norm_a = np.sqrt(np.dot(va, va) + tail * np.dot(la, la))
-        norm_b = np.sqrt(np.dot(vb, vb) + tail * np.dot(lb, lb))
+        dtw_vector = pair_distances["dtw"].to_numpy()
+        frechet_vector = pair_distances["frechet"].to_numpy()
+        sspd_vector = pair_distances["sspd"].to_numpy()
+        time_euclidean_vector = pair_distances["time_euclidean"].to_numpy()
+        time_cosine_vector = pair_distances["time_cosine"].to_numpy()
+        length_euclidean_vector = pair_distances["length_euclidean"].to_numpy()
+        length_cosine_vector = pair_distances["length_cosine"].to_numpy()
+        zero_euclidean_vector = pair_distances["zero_euclidean"].to_numpy()
+        zero_cosine_vector = pair_distances["zero_cosine"].to_numpy()
+        lv_euclidean_vector = pair_distances["last_value_euclidean"].to_numpy()
+        lv_cosine_vector = pair_distances["last_value_cosine"].to_numpy()
+        h3_euclidean_vector = pair_distances["h3_euclidean"].to_numpy()
+        h3_cosine_vector = pair_distances["h3_cosine"].to_numpy()
         
-        lv_euclidean.append(np.sqrt(squared))
-        lv_cosine.append(1 - dot / (norm_a * norm_b))
-    
-    lv_euclidean_vector, lv_cosine_vector = np.asarray(lv_euclidean), np.asarray(lv_cosine)
-    print("Vector distance Calculation for Last-Value-Padding: Done")
+    else: 
+        # 3.2.1 compute reference distances
+        print("Computing reference distances ...")
+        print("DWT ...")
+        dtw_vector = np.asarray([
+            compute_reference_distance.dtw_distance(coords[a], coords[b])
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        
+        print("Frechet ...")
+        frechet_vector = np.asarray([
+            compute_reference_distance.frechet_distance(coords[a], coords[b])
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        
+        print("SSPD ...")
+        sspd_vector = np.asarray([
+            compute_reference_distance.sspd_distance(coords[a], coords[b])
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        print("Reference distance calculation: Done")
+        
+        # 3.2.2 compute vector distances
+        # 3.2.2.1 vector distance time-resample
+        print("Computing vector distance for Time-Resample ...")
+        print("euclidean ...")
+        time_euclidean_vector = np.asarray([
+            compute_vector_distance.euclidean_distance(time_features[a], time_features[b])
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        
+        print("cosine ...")
+        time_cosine_vector = np.asarray([
+            compute_vector_distance.cosine_distance(time_features[a], time_features[b])
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        print("Vector distance Calculation for Time-Resample: Done")
+        
+        # 3.2.2.2 vector distance length-resample
+        print("Computing vector distance for Length-Resample ...")
+        print("euclidean ...")
+        length_euclidean_vector = np.asarray([
+            compute_vector_distance.euclidean_distance(length_features[a], length_features[b])
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        
+        print("cosine ...")
+        length_cosine_vector = np.asarray([
+            compute_vector_distance.cosine_distance(length_features[a], length_features[b])
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        print("Vector distance Calculation for Length-Resample: Done")
+        
+        # 3.2.2.3 vector distance zero-padding
+        n_points = dict(zip(trips["trip_id"], trips["n_points"]))
+        
+        print("Computing vector distance for Zero-Padding ...")
+        zero_features = dict(zero_vectorized)
+        zero_euclidean, zero_cosine = [], []
+        for a, b in zip(pairs["trip_a"], pairs["trip_b"]):
+            m = 3 * max(n_points[a], n_points[b])
+            va, vb = zero_features[a][:m], zero_features[b][:m]
+            zero_euclidean.append(compute_vector_distance.euclidean_distance(va, vb))
+            zero_cosine.append(compute_vector_distance.cosine_distance(va, vb))
+        zero_euclidean_vector, zero_cosine_vector = np.asarray(zero_euclidean), np.asarray(zero_cosine)
+        print("Vector distance Calculation for Zero-Padding: Done")
 
-    del zero_vectorized, zero_features, last_value_vectorized, last_value_features
-    
-    # 3.2.2.5 vector distance h3
-    print("Computing vector distance for H3 ...")
-    h3_features = dict(h3_vectorized)
-    print("euclidean ...")
-    h3_euclidean_vector = np.asarray([
-        compute_vector_distance.euclidean_distance(h3_features[a], h3_features[b], mode="grid")
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    
-    print("cosine ...")
-    h3_cosine_vector = np.asarray([
-        compute_vector_distance.cosine_distance(h3_features[a], h3_features[b], mode="grid")
-        for a, b in zip(pairs["trip_a"], pairs["trip_b"])
-    ])
-    print("Vector distance Calculation for H3: Done")
-    
-    pair_distances = pairs.assign(
-        dtw=dtw_vector, frechet=frechet_vector, sspd=sspd_vector,
-        time_euclidean=time_euclidean_vector, time_cosine=time_cosine_vector,
-        length_euclidean=length_euclidean_vector, length_cosine=length_cosine_vector,
-        zero_euclidean=zero_euclidean_vector, zero_cosine=zero_cosine_vector,
-        last_value_euclidean=lv_euclidean_vector, last_value_cosine=lv_cosine_vector,
-        h3_euclidean=h3_euclidean_vector, h3_cosine=h3_cosine_vector
-    )
-    pair_distances.to_csv(PROJECT_DIR / "csv" / f"pair_distances_speed_{SPEED:g}.csv", index=False)
-    
+        # 3.2.2.4 vector distance last-value-padding
+        print("Computing vector distance for Last-Value-Padding ...")
+        
+        last_value_features = dict(last_value_vectorized)
+        M = len(next(iter(last_value_features.values()))) // 3
+        lv_euclidean, lv_cosine = [], []
+        
+        for a, b in zip(pairs["trip_a"], pairs["trip_b"]):
+            m = max(n_points[a], n_points[b])
+            tail = M -m
+            va = np.asarray(last_value_features[a][:3 * m])
+            vb = np.asarray(last_value_features[b][:3 * m])
+            la, lb = va[-3:], vb[-3:]
+            
+            squared = np.sum((va - vb) ** 2) + tail * np.sum((la - lb) ** 2)
+            dot = np.dot(va, vb) + tail * np.dot(la, lb)
+            norm_a = np.sqrt(np.dot(va, va) + tail * np.dot(la, la))
+            norm_b = np.sqrt(np.dot(vb, vb) + tail * np.dot(lb, lb))
+            
+            lv_euclidean.append(np.sqrt(squared))
+            lv_cosine.append(1 - dot / (norm_a * norm_b))
+        
+        lv_euclidean_vector, lv_cosine_vector = np.asarray(lv_euclidean), np.asarray(lv_cosine)
+        print("Vector distance Calculation for Last-Value-Padding: Done")
+
+        del zero_vectorized, zero_features, last_value_vectorized, last_value_features
+        
+        # 3.2.2.5 vector distance h3
+        print("Computing vector distance for H3 ...")
+        h3_features = dict(h3_vectorized)
+        print("euclidean ...")
+        h3_euclidean_vector = np.asarray([
+            compute_vector_distance.euclidean_distance(h3_features[a], h3_features[b], mode="grid")
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        
+        print("cosine ...")
+        h3_cosine_vector = np.asarray([
+            compute_vector_distance.cosine_distance(h3_features[a], h3_features[b], mode="grid")
+            for a, b in zip(pairs["trip_a"], pairs["trip_b"])
+        ])
+        print("Vector distance Calculation for H3: Done")
+        
+        pair_distances = pairs.assign(
+            dtw=dtw_vector, frechet=frechet_vector, sspd=sspd_vector,
+            time_euclidean=time_euclidean_vector, time_cosine=time_cosine_vector,
+            length_euclidean=length_euclidean_vector, length_cosine=length_cosine_vector,
+            zero_euclidean=zero_euclidean_vector, zero_cosine=zero_cosine_vector,
+            last_value_euclidean=lv_euclidean_vector, last_value_cosine=lv_cosine_vector,
+            h3_euclidean=h3_euclidean_vector, h3_cosine=h3_cosine_vector
+        )
+        pair_distances.to_csv(PROJECT_DIR / "csv" / f"pair_distances_speed_{SPEED:g}.csv", index=False)  
+        
     # 3.2.3 compute spearman between reference and vector distances
     # 3.2.3.1 spearman on time-resample
     print("Computing spearman for Time-Resample ...")
