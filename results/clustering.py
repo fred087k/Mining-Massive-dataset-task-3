@@ -1,5 +1,7 @@
 ## Allows us to access files from another folder.
 import os, sys
+from pyspark import StorageLevel
+
 proj_dir = os.path.join(sys.prefix, "Library", "share", "proj")   # Windows conda
 if not os.path.exists(proj_dir):
     proj_dir = os.path.join(sys.prefix, "share", "proj")          # Linux/macOS
@@ -7,12 +9,11 @@ if not os.path.exists(proj_dir):
 if os.path.exists(proj_dir):
     os.environ["PROJ_DATA"] = proj_dir
     os.environ["PROJ_LIB"] = proj_dir
-
-import sys
+    
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pyspark.ml.clustering import KMeans
+from pyspark.ml.clustering import KMeans, BisectingKMeans
 from pyspark.ml.evaluation import ClusteringEvaluator
 from pyspark.sql import SparkSession
 from pyspark.ml.linalg import DenseVector, SparseVector, Vectors
@@ -29,7 +30,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import shapely
 import argparse
-from scipy.sparse import issparse
+import gc
 
 """
 Implements normal k-means clusterring.
@@ -47,8 +48,12 @@ CLI args:
 --numPartitions
 
 
-TODO: 
-- Hypertune starting centroids placements?
+ACCESSING LOGS FOR PYSPARK MEMORY USAGE.
+
+SPARK_HISTORY_OPTS="-Dspark.history.fs.logDirectory=/tmp/spark-events/eventlog_v2_local-1797698708762" \
+/home/lasse/.local/lib/python3.14/site-packages/pyspark/sbin/start-history-server.sh
+
+
 
 """
 
@@ -57,30 +62,23 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
 
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--rows", type=int, default=1000) # size of df
-parser.add_argument("--intervals", type=int, default=10) # length of vectors in the resampling methods
-parser.add_argument("--maxK", type=int, default=6) # for the k means alg
-parser.add_argument("--maxIterations", type=int, default=50) # for the k means alg
-parser.add_argument("--numPartitions", type=int, default=8) # for the pyspark distribution of work
-args = parser.parse_args()
 
-master = os.environ.get("SPARK_MASTER", "local[*]")
-# Needs enough ressources, otherwise will crash
-spark = (
-    SparkSession.builder
-    .appName("Clustering")
-    .master(master)
-    .config("spark.driver.memory", "12g")
-    .config("spark.driver.maxResultSize", "4g")
-    .getOrCreate()
-)
+# log_dir = os.path.abspath("tmp/spark-events")
+# os.makedirs(log_dir, exist_ok=True)
 
+# log_uri = "file://" + log_dir
+
+
+
+
+
+# master = os.environ.get("SPARK_MASTER", "local[*]")
+
+MEDIAN_SPEED = 4.69
 
 def main():
-    
+    args = parse_args()
     # The spark ui hosted on :4040. 
-    print(f"Spark UI:{spark.sparkContext.uiWebUrl}")
     
     df = pd.read_csv(INPUT, delimiter=',')
 
@@ -89,46 +87,137 @@ def main():
     minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
     resolution = 7
     
-
-    # NOTE When you want another vectorization strategy just uncomment it
     vector_strategies: list[vectorization_interface.Vectorization_interface] = [
-        time_uniform_resampling.Time_uniform_resampling(args.intervals),
-        length_resampling.Length_resampling(args.intervals),
-        zero_padding.Zero_padding(),
-        final_value_padding.Final_value_padding(),
-        h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
+        # time_uniform_resampling.Time_uniform_resampling(MEDIAN_SPEED,args.time_resolution),
+        length_resampling.Length_resampling(MEDIAN_SPEED, args.length_resolution),
+        # zero_padding.Zero_padding(MEDIAN_SPEED),
+        # final_value_padding.Final_value_padding(MEDIAN_SPEED),
+        # h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
     ]
     
     for strategy in vector_strategies:
+        # Kmeans++
         vectorized_data = strategy.vectorize(df[:args.rows])
         is_grid = isinstance(strategy, h3_grid_vector.H3_grid_vector)
-        training_df, test_df, scaler = prepare_data(vectorized_data, isinstance(strategy, zero_padding.Zero_padding))
+        training_df, test_df, scaler = prepare_data(vectorized_data, isinstance(strategy, zero_padding.Zero_padding), args.numPartitions)
         trained_kmeans_model = k_means(training_df, scaler, args.maxIterations, args.maxK, is_grid=is_grid)
         results = k_means_inference(test_df, trained_kmeans_model, is_grid=is_grid)
-        print(f"{strategy.__class__.__name__} achieved silhoutte score on test data: {results}")
+        print(f"\nK-means++ using {strategy.__class__.__name__} achieved silhoutte score on test data: {results}\n")
 
+        # Bisecting k-means
+        # vectorized_data = strategy.vectorize(df[:args.rows])
+        # is_grid = isinstance(strategy, h3_grid_vector.H3_grid_vector)
+        # training_df, test_df, scaler = prepare_data(vectorized_data, isinstance(strategy, zero_padding.Zero_padding))
+        # trained_kmeans_model = bisecting_kmeans(training_df, scaler, args.maxIterations, args.maxK, is_grid=is_grid)
+        # results = k_means_inference(test_df, trained_kmeans_model, is_grid=is_grid)
+        # print(f"\nBisecting k-means using {strategy.__class__.__name__} achieved silhoutte score on test data: {results}\n")
 
-def k_means_inference(test_df, trained_pipeline_model, is_grid = False) -> float:
+def get_spark(driver_memory="16g"):
+    return (
+        SparkSession.builder
+        .master("local[4]")
+        .config("spark.driver.memory", driver_memory)
+        .config("spark.driver.maxResultSize", "4g")
+        .config("spark.memory.fraction", "0.6")
+        .config("spark.sql.execution.arrow.pyspark.enabled", "true")
+        .config("spark.sql.shuffle.partitions", "32")
+        .getOrCreate()
+    )
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rows", type=int, default=1000) # size of df
+    parser.add_argument("--time_resolution", type=int, default=10) # length of vectors in the resampling methods
+    parser.add_argument("--length_resolution", type=int, default=6) # for the k means alg
+    parser.add_argument("--maxIterations", type=int, default=50) # for the k means alg
+    parser.add_argument("--numPartitions", type=int, default=32) # for the pyspark distribution of work
+    return parser.parse_args()
+
+    
+def k_means_inference(test_df, trained_pipeline_model, is_grid = False, verbose=True) -> float:
     """
     Given alrady calculated centroids (trained_pipeline_model), returns the silhoutte score based on test data.
     """
     
     is_sparse = isinstance(trained_pipeline_model.stages[0], Normalizer)
-    # for i, stage in enumerate(trained_pipeline_model.stages):
-    #     print(i, type(stage), stage)
-        
     kmeans_metric = "cosine" if is_sparse and is_grid else "squaredEuclidean"
     
+    # to stop crash if clusters < 2
     test_predictions = trained_pipeline_model.transform(test_df) # .cache()
+    if test_predictions.select("cluster").distinct().count() < 2:
+        if verbose:
+            print("Warning: Test predictions collapsed into < 2 clusters. Returning silhouette = -1.0")
+            print("Amount of trips in each cluster:")
+        test_predictions.groupBy("cluster").count().show()
+        return -1.0
+    
+    if verbose:
+        print("Amount of trips in each cluster (inference):")
+    test_predictions.groupBy("cluster").count().show()
+    
     evaluator= ClusteringEvaluator(featuresCol="scaled_features", predictionCol="cluster", distanceMeasure=kmeans_metric)
-    silhouette = evaluator.evaluate(test_predictions)
+    silhouette = evaluator.evaluate(test_predictions)   
 
     return silhouette    
 
-def bisecting_kmeans():
-    ...
+# def bisecting_kmeans(training_df, scaler, maxIterations, max_k, is_grid = False):
+#     """BISECTING KMEANS"""
+#     is_sparse = isinstance(scaler, Normalizer)
 
-def k_means(training_df, scaler, maxIterations, max_k, is_grid = False):
+#     if is_sparse:                                                    # If Transformer, no .fit needed
+#         scaled_training_model = scaler.transform(training_df)
+#     else:                                                            # If Estimator, .fit() is needed
+#         scaled_model = scaler.fit(training_df)
+#         scaled_training_model = scaled_model.transform(training_df) # .cache()
+            
+#     evaluator = ClusteringEvaluator(
+#         featuresCol="scaled_features",
+#         predictionCol="cluster",
+#         metricName="silhouette",
+#         distanceMeasure= "cosine" if is_grid else "squaredEuclidean" # Everybody except h3 vectorization should use Euclidean
+#         )   
+    
+#     dis_metric = "cosine" if is_grid else "euclidean" # Everybody except h3 vectorization should use Euclidean
+    
+#     silhoutte_scores = {}
+#     SSE_scores = {}
+#     trained_models = {}
+    
+#     # Initialize k-means with optimal value of k based on training cost (SSE) and Silhoutte Score
+#     for k in range(2,max_k+1):
+#         kmeans = BisectingKMeans(distanceMeasure=dis_metric) \
+#             .setK(k) \
+#             .setSeed(1) \
+#             .setMaxIter(maxIterations) \
+#             .setMinDivisibleClusterSize(1.0) \
+#             .setFeaturesCol("scaled_features") \
+#             .setPredictionCol("cluster") \
+            
+#         model = kmeans.fit(scaled_training_model)
+#         predictions = model.transform(scaled_training_model)
+        
+#         # apply on training data
+#         silhoutte_scores[k] = evaluator.evaluate(predictions)
+#         SSE_scores[k] = model.summary.trainingCost
+#         trained_models[k] = model
+        
+#     k = max(silhoutte_scores,key=silhoutte_scores.get)
+#     kmeans_final = trained_models[k]
+        
+#     print("BISECTING KMEANS: The cost of each possible k (Elbow Method):")
+#     print(SSE_scores)
+#     print("BISECTING KMEANS: The Silhoutte Score of each possible k:")
+#     print(silhoutte_scores)
+#     print(f"BISECTING KMEANS: Optimal k must be: {k}")
+    
+#     # print("Cluster Centers: ")
+#     # for center in kmeans_final.clusterCenters():
+#     #     print(center)
+        
+#     final_pipeline_model = PipelineModel(stages=[scaler if is_sparse else scaled_model, kmeans_final])
+        
+#     return final_pipeline_model
+
+def k_means(training_df, scaler, maxIterations, max_k, seed=1, is_grid = False, verbose=True):
     """
     Tunes hyperparameters, trains based on given training data and returns calculated centroid positions in the full PipelineModel instance.
     """
@@ -150,37 +239,62 @@ def k_means(training_df, scaler, maxIterations, max_k, is_grid = False):
     
     dis_metric = "cosine" if is_grid else "euclidean" # Everybody except h3 vectorization should use Euclidean
     
-    silhoutte_scores = {}
+    total_rows = scaled_training_model.count()
+    min_obs_per_cluster = max(2, int(total_rows * 0.01))
+
+    silhoutte_scores = {}   # Stores true scores for accurate plotting
+    valid_k_scores = {}     # Stores only valid k's for model selection
     SSE_scores = {}
     trained_models = {}
-    # Initialize k-means with optimal value of k based on training cost (SSE) and Silhoutte Score
     
+    # Initialize k-means with optimal value of k based on training cost (SSE) and Silhoutte Score
     for k in range(2,max_k+1):
         kmeans = KMeans(distanceMeasure=dis_metric) \
             .setK(k) \
-            .setSeed(1) \
+            .setSeed(seed) \
             .setMaxIter(maxIterations) \
             .setFeaturesCol("scaled_features") \
             .setPredictionCol("cluster") \
             .setInitMode("k-means||") \
-            .setInitSteps(2)
+            .setInitSteps(5) \
+            .setTol(1e-4) # CHECK-HELPS SPREAD OUT CENTROIDS MORE ON LARGER DATASETS?
             
         model = kmeans.fit(scaled_training_model)
-        predictions = model.transform(scaled_training_model)
+        cluster_sizes = model.summary.clusterSizes
         
-        # apply on training data
-        silhoutte_scores[k] = evaluator.evaluate(predictions)
+        # guard against not moving cluster collapse
+        if sum(size > 0 for size in cluster_sizes) < 2:
+            score = float("nan")
+        else:
+            predictions = model.transform(scaled_training_model)
+            score = evaluator.evaluate(predictions)
+        
+        silhoutte_scores[k]=score
         SSE_scores[k] = model.summary.trainingCost
         trained_models[k] = model
         
-    k = max(silhoutte_scores,key=silhoutte_scores.get)
-    kmeans_final = trained_models[k]
-        
-    print("The cost of each possible k (Elbow Method):")
-    print(SSE_scores)
-    print("The Silhoutte Score of each possible k:")
-    print(silhoutte_scores)
-    print(f"Optimal k must be: {k}")
+        # Only add to selection pool if every cluster meets the 0.005% threshold
+        if len(cluster_sizes) == k and all(size >= min_obs_per_cluster for size in cluster_sizes):
+            valid_k_scores[k] = score
+        elif verbose:
+            print(f"Skipping k={k} for selection (sizes: {cluster_sizes}, true silhouette: {score:.4f}) (min needed is {min_obs_per_cluster})")
+            
+    # pick the best k from valid candidates with fallback to overall best if none qualify
+    if valid_k_scores:
+        best_k = max(valid_k_scores, key=valid_k_scores.get)
+    else:
+        if verbose:
+            print("Warning: No k met the 0.005% threshold. Falling back to overall highest silhouette.")
+        best_k = max(silhoutte_scores, key=silhoutte_scores.get)
+    
+    kmeans_final = trained_models[best_k]
+    
+    if verbose:
+        print("KMEANS||: The cost of each possible k (Elbow Method):")
+        print(SSE_scores)
+        print("KMEANS||: The Silhoutte Score of each possible k:")
+        print(silhoutte_scores)
+        print(f"KMEANS||: Optimal k must be: {best_k}")
     
     # print("Cluster Centers: ")
     # for center in kmeans_final.clusterCenters():
@@ -190,26 +304,30 @@ def k_means(training_df, scaler, maxIterations, max_k, is_grid = False):
         
     return final_pipeline_model
         
-def prepare_data(vectorized_data, is_zero_pad):
+def prepare_data(vectorized_data, is_zero_pad, numPartitions, seed=1):
     """
     Recieves our vectorized data, and:
     1. transforms it into ml spark vectors and dataframe
-    2. splits it into training and test sets, NOTE: THIS IS NOT STRICTLY NECESSARY.
+    2. splits it into training and test sets, based on fixed seeds (0 up to |runs|-1.)
     3. prepares a z-score standardization or an l2-normalized object.
     """
+    spark = get_spark()
+    # print(f"Spark UI:{spark.sparkContext.uiWebUrl}")
     
-    rows = [(name, _make_spark_vec(trip)) for name, trip in vectorized_data]
+    # Build data in batches as to not overload ram
+    batch_size = 5000
+    df = None
+    for i in range(0, len(vectorized_data), batch_size):
+        batch = [(name, _make_spark_vec(trip)) for name, trip in vectorized_data[i:i + batch_size]]
+        batch_df = spark.createDataFrame(batch, ["name", "features"])
+        df = batch_df if df is None else df.union(batch_df)
+        del batch
+        gc.collect()
     
-    # num_partitions = spark.sparkContext.defaultParallelism * 2 # 2x available cpu cores
-    # num_partitions = 8
+    df = df.coalesce(numPartitions)
     
-    df = spark.createDataFrame(rows, ["name", "features"]).repartition(args.numPartitions)
-    
-    sample_vec = df.select("features").na.drop().first()[0] ## NOTE: FIX HER FREDERIK
-    
-    # print(sample_vec)
-    # print(f"DENSE VECTOR: {isinstance(sample_vec, DenseVector)}")
-    
+    sample_vec = df.select("features").na.drop().first()[0] 
+
     if isinstance(sample_vec, DenseVector) and not is_zero_pad:
         scaler = StandardScaler(
         inputCol="features",
@@ -224,12 +342,10 @@ def prepare_data(vectorized_data, is_zero_pad):
         )
     
     #Splitting into training and test data
-    training_df, test_df = df.randomSplit(
-    [0.8, 0.2],
-    seed=42
-    )
+    training_df, test_df = df.randomSplit([0.8, 0.2],seed=seed)
     
-    training_df.cache()
+    training_df.persist(StorageLevel.MEMORY_AND_DISK)
+    test_df.persist(StorageLevel.MEMORY_AND_DISK)
         
     return training_df, test_df, scaler
 
