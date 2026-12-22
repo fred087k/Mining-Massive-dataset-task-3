@@ -82,9 +82,9 @@ def main():
     
     # 2.5 vector last-value-padding
     print("Vectorization using Last-Value-Padding status: On-going")
-    last_valv_inst = final_value_padding.Final_value_padding(speed=SPEED)
+    final_valv_inst = final_value_padding.Final_value_padding(speed=SPEED)
     if not pair_distances_path.exists():
-        last_value_vectorized = last_valv_inst.vectorize(trips)
+        final_value_vectorized = final_valv_inst.vectorize(trips)
     print("Vectorization using Last-Value-Padding status: Done")
 
     # 2.6 vector H3
@@ -130,8 +130,8 @@ def main():
         length_cosine_vector = pair_distances["length_cosine"].to_numpy()
         zero_euclidean_vector = pair_distances["zero_euclidean"].to_numpy()
         zero_cosine_vector = pair_distances["zero_cosine"].to_numpy()
-        lv_euclidean_vector = pair_distances["last_value_euclidean"].to_numpy()
-        lv_cosine_vector = pair_distances["last_value_cosine"].to_numpy()
+        fv_euclidean_vector = pair_distances["final_value_euclidean"].to_numpy()
+        fv_cosine_vector = pair_distances["final_value_cosine"].to_numpy()
         h3_euclidean_vector = pair_distances["h3_euclidean"].to_numpy()
         h3_cosine_vector = pair_distances["h3_cosine"].to_numpy()
         
@@ -205,15 +205,15 @@ def main():
         # 3.2.2.4 vector distance last-value-padding
         print("Computing vector distance for Last-Value-Padding ...")
         
-        last_value_features = dict(last_value_vectorized)
-        M = len(next(iter(last_value_features.values()))) // 3
-        lv_euclidean, lv_cosine = [], []
+        final_value_features = dict(final_value_vectorized)
+        M = len(next(iter(final_value_features.values()))) // 3
+        fv_euclidean, fv_cosine = [], []
         
         for a, b in zip(pairs["trip_a"], pairs["trip_b"]):
             m = max(n_points[a], n_points[b])
             tail = M -m
-            va = np.asarray(last_value_features[a][:3 * m])
-            vb = np.asarray(last_value_features[b][:3 * m])
+            va = np.asarray(final_value_features[a][:3 * m])
+            vb = np.asarray(final_value_features[b][:3 * m])
             la, lb = va[-3:], vb[-3:]
             
             squared = np.sum((va - vb) ** 2) + tail * np.sum((la - lb) ** 2)
@@ -221,13 +221,13 @@ def main():
             norm_a = np.sqrt(np.dot(va, va) + tail * np.dot(la, la))
             norm_b = np.sqrt(np.dot(vb, vb) + tail * np.dot(lb, lb))
             
-            lv_euclidean.append(np.sqrt(squared))
-            lv_cosine.append(1 - dot / (norm_a * norm_b))
+            fv_euclidean.append(np.sqrt(squared))
+            fv_cosine.append(1 - dot / (norm_a * norm_b))
         
-        lv_euclidean_vector, lv_cosine_vector = np.asarray(lv_euclidean), np.asarray(lv_cosine)
+        fv_euclidean_vector, fv_cosine_vector = np.asarray(fv_euclidean), np.asarray(fv_cosine)
         print("Vector distance Calculation for Last-Value-Padding: Done")
 
-        del zero_vectorized, zero_features, last_value_vectorized, last_value_features
+        del zero_vectorized, zero_features, final_value_vectorized, final_value_features
         
         # 3.2.2.5 vector distance h3
         print("Computing vector distance for H3 ...")
@@ -250,7 +250,7 @@ def main():
             time_euclidean=time_euclidean_vector, time_cosine=time_cosine_vector,
             length_euclidean=length_euclidean_vector, length_cosine=length_cosine_vector,
             zero_euclidean=zero_euclidean_vector, zero_cosine=zero_cosine_vector,
-            last_value_euclidean=lv_euclidean_vector, last_value_cosine=lv_cosine_vector,
+            final_value_euclidean=fv_euclidean_vector, final_value_cosine=fv_cosine_vector,
             h3_euclidean=h3_euclidean_vector, h3_cosine=h3_cosine_vector
         )
         pair_distances.to_csv(PROJECT_DIR / "csv" / f"pair_distances_speed_{SPEED:g}.csv", index=False)  
@@ -305,16 +305,16 @@ def main():
     print("Computing spearman for Last-Value-Padding ...")
     # 3.2.3.4.1 DWT
     print("DWT ...")
-    lv_dwt_euclidean_spearman = compute_spearman.spearman(dtw_vector, lv_euclidean_vector)
-    lv_dwt_cosine_spearman = compute_spearman.spearman(dtw_vector, lv_cosine_vector)
+    fv_dwt_euclidean_spearman = compute_spearman.spearman(dtw_vector, fv_euclidean_vector)
+    fv_dwt_cosine_spearman = compute_spearman.spearman(dtw_vector, fv_cosine_vector)
     # 3.2.3.4.2 Frechet
     print("Frechet ...")
-    lv_frechet_euclidean_spearman = compute_spearman.spearman(frechet_vector, lv_euclidean_vector)
-    lv_frechet_cosine_spearman = compute_spearman.spearman(frechet_vector, lv_cosine_vector)   
+    fv_frechet_euclidean_spearman = compute_spearman.spearman(frechet_vector, fv_euclidean_vector)
+    fv_frechet_cosine_spearman = compute_spearman.spearman(frechet_vector, fv_cosine_vector)   
     # 3.2.3.4.3 SSPD
     print("SSPD ...")
-    lv_sspd_euclidean_spearman = compute_spearman.spearman(sspd_vector, lv_euclidean_vector)
-    lv_sspd_cosine_spearman = compute_spearman.spearman(sspd_vector, lv_cosine_vector)
+    fv_sspd_euclidean_spearman = compute_spearman.spearman(sspd_vector, fv_euclidean_vector)
+    fv_sspd_cosine_spearman = compute_spearman.spearman(sspd_vector, fv_cosine_vector)
 
     # 3.2.3.5 spearman on h3
     print("Computing spearman for H3 ...")
@@ -350,12 +350,12 @@ def main():
         ("zero", "frechet", "cosine", zero_frechet_cosine_spearman),
         ("zero", "sspd", "euclidean", zero_sspd_euclidean_spearman),
         ("zero", "sspd", "cosine", zero_sspd_cosine_spearman),
-        ("last_value", "dtw", "euclidean", lv_dwt_euclidean_spearman),
-        ("last_value", "dtw", "cosine", lv_dwt_cosine_spearman),
-        ("last_value", "frechet", "euclidean", lv_frechet_euclidean_spearman),
-        ("last_value", "frechet", "cosine", lv_frechet_cosine_spearman),
-        ("last_value", "sspd", "euclidean", lv_sspd_euclidean_spearman),
-        ("last_value", "sspd", "cosine", lv_sspd_cosine_spearman),
+        ("final_value", "dtw", "euclidean", fv_dwt_euclidean_spearman),
+        ("final_value", "dtw", "cosine", fv_dwt_cosine_spearman),
+        ("final_value", "frechet", "euclidean", fv_frechet_euclidean_spearman),
+        ("final_value", "frechet", "cosine", fv_frechet_cosine_spearman),
+        ("final_value", "sspd", "euclidean", fv_sspd_euclidean_spearman),
+        ("final_value", "sspd", "cosine", fv_sspd_cosine_spearman),
         ("h3", "dtw", "euclidean", h3_dwt_euclidean_spearman),
         ("h3", "dtw", "cosine", h3_dwt_cosine_spearman),
         ("h3", "frechet", "euclidean", h3_frechet_euclidean_spearman),
@@ -402,15 +402,15 @@ def main():
     
     # 3.3.4 compute padding distortion for last-value-padding
     print("reconstruction error for length resample ...")
-    last_value_distortion = padding_distortion.padding_distortion(pairs, coords, total_points, "last_value")
-    last_value_distortion.to_csv(PROJECT_DIR / "csv" / f"padding_distortion_last_value_{SPEED:g}.csv", index=False)
+    final_value_distortion = padding_distortion.padding_distortion(pairs, coords, total_points, "final_value")
+    final_value_distortion.to_csv(PROJECT_DIR / "csv" / f"padding_distortion_final_value_{SPEED:g}.csv", index=False)
     print("Done")
 
     print("Results written to: "
           "csv/reconstruction_error_length.csv, "
           "csv/reconstruction_error_time.csv, "
           "csv/padding_distortion_zero.csv, "
-          "csv/padding_distortion_last_value.csv")
+          "csv/padding_distortion_final_value.csv")
     # 3.4 Clustering
     
     
