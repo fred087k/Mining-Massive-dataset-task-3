@@ -18,9 +18,10 @@ class Time_uniform_resampling():
     #     self.sampling_rate = sampling_rate ##approach 2
 
     ### TRYING TO MAKE IT WORK WITH SPEARMAN DATA ###  
-    def __init__(self, speed: float, sampling_rate=10):
-        self.sampling_rate = sampling_rate
+    def __init__(self, sampling_resolution: int, speed: float):
+        self.sampling_resolution = int(sampling_resolution)
         self.speed = speed
+        
    
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[int | str]]]:
         
@@ -30,7 +31,7 @@ class Time_uniform_resampling():
             x, y, _ = lon_lat_t_to_xyt(coords, self.speed).transpose()
             elapsed = coords[:, 2] - coords[0, 2]
             
-            new_elapsed = np.linspace(0, elapsed[-1], self.sampling_rate)
+            new_elapsed = np.linspace(0, elapsed[-1], self.sampling_resolution)
             new_x = np.interp(new_elapsed, elapsed, x)
             new_y = np.interp(new_elapsed, elapsed, y)
             

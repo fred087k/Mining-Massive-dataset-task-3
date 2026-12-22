@@ -2,7 +2,6 @@ from .vectorization_interface import *
 import shapely as shp
 import numpy as np
 from haversine import haversine_vector
-from geopy.distance import geodesic
 
 from .projection import lon_lat_t_to_xyt
 
@@ -12,7 +11,7 @@ class Length_resampling():
 
     ### TRYING TO MAKE IT WORK WITH SPEARMAN DATA ###
     def __init__(self, length_intervals: int, speed: float):
-        self.length_intervals = length_intervals
+        self.length_intervals = int(length_intervals)
         self.speed = speed
     
     def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
