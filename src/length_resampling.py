@@ -7,10 +7,6 @@ from pyspark.ml.linalg import SparseVector
 from .projection import lon_lat_t_to_xyt
 
 class Length_resampling():
-    # def __init__(self, length_intervals: int):
-    #     self.length_intervals = length_intervals
-
-    ### TRYING TO MAKE IT WORK WITH SPEARMAN DATA ###
     def __init__(self, length_intervals: int, speed: float):
         self.length_intervals = int(length_intervals)
         self.speed = speed

@@ -4,7 +4,6 @@ import shapely as shp
 from .projection import lon_lat_t_to_xyt
 
 class Final_value_padding():
-    ### TRYING TO MAKE IT WORK WITH SPEARMAN DATA ###  
     def __init__(self, speed: float):
         self.speed = speed
     

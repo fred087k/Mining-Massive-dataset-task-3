@@ -236,11 +236,7 @@ def k_means(training_df, scaler, maxIterations, max_k, seed=1, is_grid = False, 
         print("KMEANS||: The Silhoutte Score of each possible k:")
         print(silhoutte_scores)
         print(f"KMEANS||: Optimal k must be: {best_k}")
-    
-    # print("Cluster Centers: ")
-    # for center in kmeans_final.clusterCenters():
-    #     print(center)
-        
+            
     final_pipeline_model = PipelineModel(stages=[scaler if is_sparse else scaled_model, kmeans_final])
         
     return final_pipeline_model
@@ -301,43 +297,3 @@ def _make_spark_vec(trip):
                 [i for i, _ in nonzero],
                 [v for _, v in nonzero])
     return Vectors.dense(trip)
-
-
-##### UNUSED ######
-def plot_result_of_clustering(test_predictions, kmeans_model) -> None:
-    """
-    WORK IN PROGRESS - NOT USEFUL ATM, AS THE DATA IS MULTIDIMENSIONAL AND THE PLOT IS 2D :(
-    """
-    centers = kmeans_model.clusterCenters()
-    
-    plot_df = (
-    test_predictions.select(
-        "scaled_features", "cluster"
-    )
-    .sample(fraction=0.8, seed=42)  # Adjust fraction based on dataset size
-    .limit(5000)
-    .toPandas()
-    )
-
-    # Extract the first two features (index 0 and 1) for 2D plotting
-    x = plot_df["scaled_features"].apply(lambda v: v[0])
-    y = plot_df["scaled_features"].apply(lambda v: v[1])
-
-    # Plot the data points and centroids
-    plt.figure(figsize=(8, 6))
-    plt.scatter(x, y, c=plot_df["cluster"], cmap="viridis", alpha=0.5, s=15)
-    plt.scatter(
-        centers[0],
-        centers[1],
-        c="red",
-        marker=".",
-        s=200,
-        label="Cluster Centers",
-    )
-
-    plt.xlabel("Feature 0")
-    plt.ylabel("Feature 1")
-    plt.title("K-Means Clusters & Centers")
-    plt.legend()
-    plt.show()
-        

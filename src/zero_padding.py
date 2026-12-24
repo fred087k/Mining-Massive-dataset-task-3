@@ -6,7 +6,6 @@ from pyspark.ml.linalg import SparseVector
 from .projection import lon_lat_t_to_xyt
 
 class Zero_padding():  
-    ### TRYING TO MAKE IT WORK WITH SPEARMAN DATA ###
     def __init__(self, speed: float):
         self.speed = speed
     

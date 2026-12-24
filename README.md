@@ -9,7 +9,7 @@ To run this code there are a few dependencies required.
 The main dataset for this code is the _nari\_dynamic.csv_ file found in the [Heterogeneous Integrated Dataset](https://zenodo.org/records/1167595)
 under section [P1] _AIS Data.zip_.
 
-The csv file, then needs to be put into a _.\csv_ folder, after which the code should be able to locate it.
+The csv file, then needs to be put into the _.\csv_ folder, after which the code should be able to locate it.
 
 ### Packages
 The specific packages required to run this script can be seen below
@@ -25,6 +25,9 @@ The specific packages required to run this script can be seen below
 - haversine
 - pickle
 - traj_dist_rs
+- matplotlib
+
+A requirement file for use in a conda environment has been listed in _requirements.txt_
 
 ## How to run program
 There are two ways to run the code. One for timing and one for getting results.
