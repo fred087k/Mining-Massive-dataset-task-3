@@ -1,20 +1,7 @@
-########################Frederik stuff##################################################################
-import os
-
-
-proj_dir = r"C:\Users\ftc\anaconda3\envs\massiveData\Library\share\proj"
-os.environ["PROJ_DATA"] = proj_dir
-os.environ["PROJ_LIB"] = proj_dir
-##############################################################################################################
-
-import numpy as np
-from pathlib import Path
 import geopandas as gpd
-import shapely as shp
 import h3
-from scipy import sparse
 from collections import Counter
-from pyspark.ml.linalg import Vectors
+from pyspark.ml.linalg import Vectors, SparseVector
 
 from .vectorization_interface import *
 
@@ -40,7 +27,7 @@ class H3_grid_vector:
         self.universe = H3_grid_vector.bbox_to_cells(minLng, minLat, maxLng, maxLat, self.resolution)
         self.cell_id = {c: i for i, c in enumerate(self.universe)}
 
-    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float | str]]]:
+    def vectorize(self, df: pd.DataFrame) -> list[tuple[str, list[float] | SparseVector]]:
         '''
         Attributes:
             df: Dataframe containing all trajectories to be vectorized
@@ -65,14 +52,7 @@ class H3_grid_vector:
             points = row["geometry"].coords
     
             counts = Counter(H3_grid_vector.trajectory_visits(points, self.resolution, self.cell_id))
-    
-            # data = np.fromiter(counts.values(), dtype=float)
-            # idx = np.fromiter(counts.keys(), dtype=int)
-    
-            # dict_vector = sparse.coo_array((data, (np.zeros(len(idx)), idx)), shape=(1, len(self.cell_id))).tocsr()
-            # dict_vector = sparse.coo_array((data, (idx, )), shape=(len(self.cell_id, ))) 
-    
-            # res.append((row["trip_id"], dict_vector)) # NOTE with scipy
+
             res.append((row["trip_id"], Vectors.sparse(len(self.cell_id), dict(counts)))) # NOTE with spark
     
         return res

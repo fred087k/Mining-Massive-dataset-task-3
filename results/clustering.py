@@ -35,11 +35,6 @@ import gc
 """
 Implements normal k-means clusterring.
 
-DOES NOT WORK FOR H3_VECTORIZATION.
-- PROBLEM: The resulting centraoids are exactly the same positions, therefore spark sees k=1 and that is not allowed.
---- I think it is due to the extreme sparsity of the data, but unsure?
---- Have tried to fix with normalizing the data and using the cosine measure, but I don't think it helped
-
 CLI args:
 --rows
 --intervals
@@ -57,61 +52,6 @@ SPARK_HISTORY_OPTS="-Dspark.history.fs.logDirectory=/tmp/spark-events/eventlog_v
 
 """
 
-
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-INPUT = PROJECT_DIR / "csv" / "nari_trips.csv"
-
-
-
-# log_dir = os.path.abspath("tmp/spark-events")
-# os.makedirs(log_dir, exist_ok=True)
-
-# log_uri = "file://" + log_dir
-
-
-
-
-
-# master = os.environ.get("SPARK_MASTER", "local[*]")
-
-MEDIAN_SPEED = 4.69
-
-def main():
-    ...
-    # args = parse_args()
-    # # The spark ui hosted on :4040. 
-    
-    # df = pd.read_csv(INPUT, delimiter=',')
-
-    # # NOTE This is for h3_grid_vector to run, ucomment when running on h3_grid, also important h3_grid runs on pyspark SparseVector
-    # geoms = shapely.from_wkt(df['wkt'].to_numpy())
-    # minLng, minLat, maxLng, maxLat = shapely.total_bounds(geoms)
-    # resolution = 7
-    
-    # vector_strategies: list[vectorization_interface.Vectorization_interface] = [
-    #     # time_uniform_resampling.Time_uniform_resampling(MEDIAN_SPEED,args.time_resolution),
-    #     length_resampling.Length_resampling(MEDIAN_SPEED, args.length_resolution),
-    #     # zero_padding.Zero_padding(MEDIAN_SPEED),
-    #     # final_value_padding.Final_value_padding(MEDIAN_SPEED),
-    #     # h3_grid_vector.H3_grid_vector(resolution= resolution, minLng= minLng, minLat= minLat, maxLng= maxLng, maxLat= maxLat)
-    # ]
-    
-    # for strategy in vector_strategies:
-    #     # Kmeans++
-    #     vectorized_data = strategy.vectorize(df[:args.rows])
-    #     is_grid = isinstance(strategy, h3_grid_vector.H3_grid_vector)
-    #     training_df, test_df, scaler = prepare_data(vectorized_data, isinstance(strategy, zero_padding.Zero_padding), args.numPartitions)
-    #     trained_kmeans_model = k_means(training_df, scaler, args.maxIterations, args.maxK, is_grid=is_grid)
-    #     results = k_means_inference(test_df, trained_kmeans_model, is_grid=is_grid)
-    #     print(f"\nK-means++ using {strategy.__class__.__name__} achieved silhoutte score on test data: {results}\n")
-
-    #     # Bisecting k-means
-    #     # vectorized_data = strategy.vectorize(df[:args.rows])
-    #     # is_grid = isinstance(strategy, h3_grid_vector.H3_grid_vector)
-    #     # training_df, test_df, scaler = prepare_data(vectorized_data, isinstance(strategy, zero_padding.Zero_padding))
-    #     # trained_kmeans_model = bisecting_kmeans(training_df, scaler, args.maxIterations, args.maxK, is_grid=is_grid)
-    #     # results = k_means_inference(test_df, trained_kmeans_model, is_grid=is_grid)
-    #     # print(f"\nBisecting k-means using {strategy.__class__.__name__} achieved silhoutte score on test data: {results}\n")
 
 def get_spark(driver_memory="16g"):
     return (
@@ -363,26 +303,6 @@ def _make_spark_vec(trip):
     return Vectors.dense(trip)
 
 
-
-# def get_silhoutte_width_score(predictionss) -> None:
-#     # Evaluate clustering by computing Silhouette score
-#     evaluator = ClusteringEvaluator(
-#         featuresCol="scaled_features",
-#         predictionCol="cluster",
-#         metricName="silhouette"
-#         )   
-    
-#     silhouette = evaluator.evaluate(predictionss)
-#     print("Silhouette with squared euclidean distance = " + str(silhouette))
-
-
-
-
-
-
-
-
-
 ##### UNUSED ######
 def plot_result_of_clustering(test_predictions, kmeans_model) -> None:
     """
@@ -420,8 +340,4 @@ def plot_result_of_clustering(test_predictions, kmeans_model) -> None:
     plt.title("K-Means Clusters & Centers")
     plt.legend()
     plt.show()
-    
-
-
-if __name__ == "__main__":
-    main()
+        

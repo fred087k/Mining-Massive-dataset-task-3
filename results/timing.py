@@ -51,12 +51,11 @@ For better overview, redirect the stream to a new textfile.
 """
 
 def main():
-    # print("\n-- Welcome to the timing setup -- \n")
-    # system_info()
-    # clean_data = time_data_cleaning() # FULL DATASET
-    # trips = time_trip_building(clean_data) # FULL DATASET.
+    print("\n-- Welcome to the timing setup -- \n")
+    system_info()
+    clean_data = time_data_cleaning() # FULL DATASET
+    trips = time_trip_building(clean_data) # FULL DATASET.
     
-    # ÆNDRER TIL "trips" FINAL EDITION?
     df = pd.read_csv(INPUT, delimiter=',')
     
     # Randomly chosen subset for datasize with FIXED SEED
@@ -82,9 +81,8 @@ def system_info() -> None:
     print(f"RAM total: {mem.total / gb:.2f} GB")
     print(f"RAM available: {mem.available / gb:.2f} GB")
     print(f"RAM used: {mem.used / gb:.2f} GB ({mem.percent}%)")
-    # print("\n *Maybe insert info from your graphic card here.* \n")
 
-def time_data_cleaning() -> None:  # Skal dette også gøres med en average?
+def time_data_cleaning() -> None:
     print("\n -- Data Cleaning --")
     start = time.perf_counter()
     cleaned_data = clean_data.clean_data() 
@@ -134,7 +132,6 @@ def time_vectorization(df) -> None:
 
     saved_paths = {}
 
-    # vectorized_data = []
     for strategies in vector_strategies:
         strategy_name = type(strategies).__name__
         is_padding = isinstance(strategies, (zero_padding.Zero_padding, final_value_padding.Final_value_padding))
@@ -169,8 +166,7 @@ def time_vectorization(df) -> None:
             del vectorized
             gc.collect()
         
-        # vectorized_data.append(vectorized)
-            
+                    
         average = sum(results) / len(results)
         print(
             f'== Average time taken {type(strategies).__name__}: {average:.6f} seconds for {df.shape[0]} rows based on {args.runs} runs.')
@@ -186,7 +182,7 @@ def time_vectorization(df) -> None:
 def time_kmeans_clustering(vector_strategies, saved_paths) -> None:
     print("\n-- K-Means Clustering --")
     maxIterations=100
-    maxK=16 ### ARGUMENTER BASERET PÅ FORESTILLINGER OMKRING HOVRDAN TRAJECTORY DATA BURDE CLUSTER (E.G "DOMAIN FIT"); DATA INDEHOLDEREN HÅNDFULD REELE SHIPPING LANES, PORTS ETC, SOM DATA BURDE CLUSTER OMKRING UANSET HVAD.
+    maxK=16
         
     for i, strategy in enumerate(vector_strategies):
         strategy_name = type(strategy).__name__
@@ -200,9 +196,6 @@ def time_kmeans_clustering(vector_strategies, saved_paths) -> None:
         results_inference = []
         results_silhouette = []
         for e in range(args.runs):  
-            # is_first_run = (i == 0)
-            # if is_first_run:
-            #     print(f"run: {i}")
             
             # PREPARING DATA
             # Split data, drawn randomly with seeds up from 0 up to |runs|.
@@ -302,11 +295,6 @@ def time_kmeans_clustering(vector_strategies, saved_paths) -> None:
 #         average_inference = sum(results_inference) / len(results_inference)
 #         print(
 #             f'== (Bisecting K-means) Average time taken inferencing based on {type(strategy).__name__}: {average_inference:.6f} seconds for {args.percentageRows} of data based on {args.runs} runs.')
-
-
-def time_evaluation() -> None:
-    ...
-
 
 if __name__ == "__main__":
     main()

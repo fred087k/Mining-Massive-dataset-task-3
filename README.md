@@ -27,7 +27,32 @@ The specific packages required to run this script can be seen below
 - traj_dist_rs
 
 ## How to run program
+There are two ways to run the code. One for timing and one for getting results.
+### Timing
+The timing script is the _make\_timing.sh_ file
+#### Linux
+```
+bash make_timing.sh
+```
+#### Windows
+On windows Git Bash is needed, but otherwise the run command is the same
+```
+bash make_timing.sh
+```
+
+### Results
+The results script is the _make\_results.sh_ file 
+#### Linux
+```
+bash make_results.sh
+```
+#### Windows
+On windows Git Bash is needed, but otherwise the run command is the same
+```
+bash make_results.sh
+```
 
 ## Not yet done functionality
 Not every aspect has been completed within the project deadline.
 The files _ARI\_MMI.py_ and _build\_semi-synthetic\_data.py_ are these not completed
+In _clutering.py_ the bisecting Kmeans function is not complete and fully tested. It is outcommented.

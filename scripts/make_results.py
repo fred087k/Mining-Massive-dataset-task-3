@@ -33,10 +33,10 @@ def main():
     
     # 1 - BUILD AND CLEAN
     # # 1.1 clean data
-    # clean_path = clean_data.clean_data()
+    clean_path = clean_data.clean_data()
     
     # # 1.2 build trips
-    # trips_path = build_trips.build_trips(input_path=clean_path)
+    trips_path = build_trips.build_trips(input_path=clean_path)
     
     # # 1.3 generate trip pairs
     pairs_path = generate_trip_pairs.generate_pairs(input_path=trips_path)
