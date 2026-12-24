@@ -30,7 +30,11 @@ The specific packages required to run this script can be seen below
 A requirement file for use in a conda environment has been listed in _requirements.txt_
 
 ## How to run program
-There are two ways to run the code. One for timing and one for getting results.
+There are two ways to run the code. One for timing and one for getting results. These scripts use the command line arguments that created the results. When run they will automaticcaly produce the results as CSV or txt files that can be assessed.
+It is important to note that the script is not parallized so reproducing results could take some time.
+
+The scripts themselves should prepare the data and clean it automatically, if it is inserted into the repo under the `\csv` folder under the name `nari_dynamic.csv`.
+
 ### Timing
 The timing script is the _make\_timing.sh_ file
 #### Linux
