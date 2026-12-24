@@ -5,3 +5,5 @@
 .vscode
 *.pkl
 *.joblib
+
+!requirements.txt
