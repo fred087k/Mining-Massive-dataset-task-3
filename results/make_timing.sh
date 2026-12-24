@@ -10,8 +10,8 @@ RUNS=3
 PARTITIONS=8
 
 # percentage of dataset to include in test
-PERCENTAGES=(0.10 0.25 0.50 0.75 1.00)
-# 0.10 0.25 
+PERCENTAGES=(1.00)
+# 0.10 0.25 0.5 0.75
 mkdir -p logs
 
 for PCT in "${PERCENTAGES[@]}"; do
@@ -28,7 +28,7 @@ for PCT in "${PERCENTAGES[@]}"; do
     #     PADDING_FLAG="--skipPadding"
     # fi
 
-    LOG_FILE="timing_logs/timing_${PCT}.txt"
+    LOG_FILE="../DataPlotting/timing_logs2/timing_${PCT}.txt"
     # LOG_FILE="logs/timing_${PCT}.txt"
 
     python3 -u timing.py \
