@@ -19,8 +19,8 @@ for speed in 0.0 1.0 "${MEDIAN}" 20.0; do
 done
 
 echo
-echo "=== make_scaling, speed ${MEDIAN} m/s ==="
-python -m scripts.make_scaling \
+echo "=== make_scaling_spearman, speed ${MEDIAN} m/s ==="
+python -m scripts.make_scaling_spearman \
     --speed "${MEDIAN}" \
     --methods time length h3 \
     --intervals ${INTERVALS} \
