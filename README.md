@@ -26,6 +26,15 @@ The specific packages required to run this script can be seen below
 - pickle
 - traj_dist_rs
 - matplotlib
+- gc
+- time
+- platform
+- getpass
+- psutil
+- os
+- joblib
+- argparse
+- pathlib
 
 A requirement file for use in a conda environment has been listed in _requirements.txt_
 

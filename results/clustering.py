@@ -18,8 +18,7 @@ from pyspark.ml.evaluation import ClusteringEvaluator
 from pyspark.sql import SparkSession
 from pyspark.ml.linalg import DenseVector, SparseVector, Vectors
 from pyspark.ml.feature import (
-    Imputer,
-    VectorAssembler,
+
     StandardScaler,
     Normalizer
 )
@@ -28,29 +27,9 @@ from src import time_uniform_resampling, length_resampling, h3_grid_vector, zero
 from pyspark.ml.linalg import Vectors
 import pandas as pd
 import matplotlib.pyplot as plt
-import shapely
 import argparse
 import gc
 
-"""
-Implements normal k-means clusterring.
-
-CLI args:
---rows
---intervals
---maxK
---maxIterations
---numPartitions
-
-
-ACCESSING LOGS FOR PYSPARK MEMORY USAGE.
-
-SPARK_HISTORY_OPTS="-Dspark.history.fs.logDirectory=/tmp/spark-events/eventlog_v2_local-1797698708762" \
-/home/lasse/.local/lib/python3.14/site-packages/pyspark/sbin/start-history-server.sh
-
-
-
-"""
 
 
 def get_spark(driver_memory="16g"):

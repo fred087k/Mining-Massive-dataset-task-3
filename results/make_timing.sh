@@ -10,8 +10,8 @@ RUNS=3
 PARTITIONS=8
 
 # percentage of dataset to include in test
-PERCENTAGES=(1.00)
-# 0.10 0.25 0.5 0.75
+PERCENTAGES=(0.10 0.25 0.5 0.75 1.00)
+
 mkdir -p logs
 
 for PCT in "${PERCENTAGES[@]}"; do
