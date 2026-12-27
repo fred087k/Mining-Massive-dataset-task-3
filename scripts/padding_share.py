@@ -1,8 +1,8 @@
 """Padding share by length ratio, for zero and last-value padding: as a bar chart and as a table.
 
 Usage (from the repo root):
-    python -m scripts.padding_share_figure            # v = 4.69
-    python -m scripts.padding_share_figure 0          # another speed
+    python -m scripts.padding_share            # v = 4.69
+    python -m scripts.padding_share 0          # another speed
 """
 import sys
 from pathlib import Path

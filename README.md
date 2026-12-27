@@ -39,7 +39,8 @@ The specific packages required to run this script can be seen below
 A requirement file for use in a conda environment has been listed in _requirements.txt_
 
 ## How to run program
-There are two ways to run the code. One for timing and one for getting results. These scripts use the command line arguments that created the results. When run they will automaticcaly produce the results as CSV or txt files that can be assessed.
+There are two main ways to run the code. One for timing and one for getting results. These scripts use the command line arguments that created the results. When run they will automaticcaly produce the results as CSV or txt files that can be assessed. There are also other scripts for making plots and creating a sspd matrix, however these require the *Results* run first.
+
 It is important to note that the script is not parallized so reproducing results could take some time.
 
 The scripts themselves should prepare the data and clean it automatically, if it is inserted into the repo under the `\csv` folder under the name `nari_dynamic.csv`.
@@ -57,16 +58,36 @@ bash make_timing.sh
 ```
 
 ### Results
-The results script is the _make\_results.sh_ file 
+The results script is the _run\_all.sh_ file 
 #### Linux
 ```
-bash make_results.sh
+bash run_all.sh
 ```
 #### Windows
 On windows Git Bash is needed, but otherwise the run command is the same
 ```
-bash make_results.sh
+bash run_all.sh
 ```
+
+### sspd_matrix.py
+This file as described in the heading is in the folder _\scripts_. The specific instrutions to run it are in the file itself at the top. It does however require the csv file to have been cleaned and trips created. This is done in both *timing* and *results*. This code was also only on the ucloud server.
+
+### Figures
+These files were used to create the figures that are in the report.
+#### padding_share.py
+Is used to create the padding share table. The specifc execution command can be found in the file. Requires the *results* script run first.
+
+#### reconstruction_scalling.py
+Is used to create the reconstruction scalling plots, and computes whats missing to create them. Only requires the cleaning and creation of trips.
+
+#### make_plots.py
+Figures 1–4 for the report, made from the Spearman CSV files written by make_results and make_scaling. Run by calling the file from python, either in vscode or from repo root as
+```
+python -m scripts.make_plots
+``` 
+
+#### plotting_clustering.ipynb
+Is a Jupyter notebook, that creates the different plots. The files used to create them were generated from these scripts but was saved locally, so filepaths may need to be changed to generate new plots instead of using already generated ones.
 
 ## Not yet done functionality
 Not every aspect has been completed within the project deadline.
