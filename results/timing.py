@@ -47,6 +47,7 @@ HOW TO USE:
 For better overview, redirect the stream to a new textfile.
 - `python timing.py > out.txt`
 
+One can also use the "make_timing.sh" script.
 
 """
 
@@ -248,6 +249,7 @@ def time_kmeans_clustering(vector_strategies, saved_paths) -> None:
         average_silhouette = sum(results_silhouette) / len(results_silhouette)
         print(f'== Average silhouette score on test data based on {strategy_name}: {average_silhouette:.6f} based on {args.runs} runs')
 
+# UNUSED METHOD BELOW; FULLY WORKING.
 # def time_bisecting_kmeans_clustering(vector_strategies, vectorized_data) -> None:
 #     print("\n-- Bisecting K-Means Clustering --")
 #     maxIterations=10

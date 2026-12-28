@@ -9,27 +9,20 @@ LEN_INT=16
 RUNS=3
 PARTITIONS=8
 
-# percentage of dataset to include in test
+# percentage of dataset to include in timing experiments
 PERCENTAGES=(0.10 0.25 0.5 0.75 1.00)
 
-mkdir -p logs
+mkdir -p ../DataPlotting/timing_logs
 
 for PCT in "${PERCENTAGES[@]}"; do
     echo "=========================================================="
     echo "Running benchmark for ${PCT} of dataset..."
     echo "=========================================================="
 
-    # Padding breaks when the dataset is 0.25 or more
-    # PADDING_FLAG="--skipPadding"
+    # NOTE: Padding runs can break when the dataset is 0.25 or more
     PADDING_FLAG="--skipPadding"
 
-
-    # if [[ "$PCT" != "0.10" && "$PCT" != "0.25" ]]; then
-    #     PADDING_FLAG="--skipPadding"
-    # fi
-
-    LOG_FILE="../DataPlotting/timing_logs2/timing_${PCT}.txt"
-    # LOG_FILE="logs/timing_${PCT}.txt"
+    LOG_FILE="../DataPlotting/timing_logs/timing_${PCT}.txt"
 
     python3 -u timing.py \
         --percentageRows "$PCT" \
